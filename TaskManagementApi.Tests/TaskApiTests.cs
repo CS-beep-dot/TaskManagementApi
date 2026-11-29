@@ -33,19 +33,19 @@ namespace TaskManagementApi.Tests
         }
 
         //helper static
-        private static object ValidBody(string title = "Test task", int projectId = 1, int status = 0) => new
+        private static object ValidBody(string title = "Test task", int projectId = 1, int status = 0, TaskPriority priority = TaskPriority.Medium, DateTime? date = null) => new
         {
             title,
             description = "Test description",
             status,
-            priority = 1,
-            dueDate = new DateTime(2030, 1, 1),
+            priority,
+            dueDate = date ?? new DateTime(2030, 1, 1),
             projectId
         };
 
-        private async Task<TaskResponseDto> CreateTaskAsync(string title = "Test task", int status = 0)
+        private async Task<TaskResponseDto> CreateTaskAsync(string title = "Test task", int status = 0, TaskPriority priority = TaskPriority.Medium, DateTime? date = null)
         {
-            var post = await _client.PostAsJsonAsync("/api/tasks", ValidBody(title, status: status));
+            var post = await _client.PostAsJsonAsync("/api/tasks", ValidBody(title, status: status, priority: priority, date: date ));
 
             Assert.True(post.StatusCode == HttpStatusCode.Created,
                 $"POST returned {(int)post.StatusCode}: {await post.Content.ReadAsStringAsync()}");
@@ -188,6 +188,132 @@ namespace TaskManagementApi.Tests
               
         }
 
-      
+        // ---------- TASK-08: search, sorting, paging ----------
+
+        // Every test tags its tasks with a unique value and searches by it,
+        // so tasks created by other tests in the shared database are never counted.
+        private static string NewTag() => Guid.NewGuid().ToString("N");
+
+        private async Task<PagedResult<TaskResponseDto>> GetPageAsync(string url)
+        {
+            var response = await _client.GetAsync(url);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            var page = await response.Content.ReadFromJsonAsync<PagedResult<TaskResponseDto>>();
+            Assert.NotNull(page);
+            return page;
+        }
+
+        //-------total count
+
+        [Fact]
+        public async Task GetTasks_TotalCount_CountsAllMatches_NotOnlyCurrentPage()
+        {
+            var tag = NewTag();
+            for (int i = 0; i < 3; i++)
+                await CreateTaskAsync($"{tag} {i}");
+
+            var page = await GetPageAsync($"/api/tasks?search={tag}&pageSize=2");
+
+            Assert.Equal(2, page.Items.Count);
+            Assert.Equal(3, page.TotalCount);
+        }
+
+        //-------ordering
+
+        [Theory]
+        [InlineData("dueDate", false)]
+        [InlineData("-dueDate", true)]
+        public async Task GetTasks_SortByDueDate_ReturnsTasksInDateOrder(string sort, bool descending)
+        {
+            var tag = NewTag();
+            // created out of order, so sorting by Id would fail this test
+            await CreateTaskAsync($"{tag} 2032", date: new DateTime(2032, 1, 1));
+            await CreateTaskAsync($"{tag} 2030", date: new DateTime(2030, 1, 1));
+            await CreateTaskAsync($"{tag} 2031", date: new DateTime(2031, 1, 1));
+
+            var page = await GetPageAsync($"/api/tasks?search={tag}&sort={sort}");
+
+            var dates = page.Items.Select(i => i.DueDate).ToList();
+            var expected = descending ? dates.OrderByDescending(d => d).ToList() : dates.OrderBy(d => d).ToList();
+
+            Assert.Equal(3, dates.Count);
+            Assert.Equal(expected, dates);
+        }
+
+        [Fact]
+        public async Task GetTasks_SameDueDate_IsOrderedById()
+        {
+            var tag = NewTag();
+            var date = new DateTime(2031, 6, 1);
+            var first = await CreateTaskAsync($"{tag} 1", date: date);
+            var second = await CreateTaskAsync($"{tag} 2", date: date);
+            var third = await CreateTaskAsync($"{tag} 3", date: date);
+
+            var page = await GetPageAsync($"/api/tasks?search={tag}&sort=dueDate");
+
+            Assert.Equal(new[] { first.Id, second.Id, third.Id }, page.Items.Select(i => i.Id));
+        }
+
+        //-------boundaries
+
+        [Fact]
+        public async Task GetTasks_PageBeyondEnd_ReturnsEmptyItemsWithCorrectTotal()
+        {
+            var tag = NewTag();
+            await CreateTaskAsync($"{tag} 1");
+            await CreateTaskAsync($"{tag} 2");
+
+            var page = await GetPageAsync($"/api/tasks?search={tag}&page=9999");
+
+            Assert.Empty(page.Items);
+            Assert.Equal(9999, page.Page);
+            Assert.Equal(2, page.TotalCount); // client still knows how many exist
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-5)]
+        public async Task GetTasks_PageBelowOne_IsTreatedAsPageOne(int requestedPage)
+        {
+            var tag = NewTag();
+            await CreateTaskAsync($"{tag} 1");
+
+            var page = await GetPageAsync($"/api/tasks?search={tag}&page={requestedPage}");
+
+            Assert.Equal(1, page.Page);
+            Assert.Single(page.Items);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public async Task GetTasks_PageSizeBelowOne_FallsBackToDefault(int requestedSize)
+        {
+            var page = await GetPageAsync($"/api/tasks?pageSize={requestedSize}");
+
+            Assert.Equal(20, page.PageSize);
+        }
+
+        //-------combined filters
+
+        [Fact]
+        public async Task GetTasks_CombinedFilters_ReturnOnlyTasksMatchingAll()
+        {
+            var tag = NewTag();
+            // status 1 = InProgress
+            var match = await CreateTaskAsync($"{tag} match", status: 1, priority: TaskPriority.High);
+
+            // near misses: each one is wrong on exactly one filter
+            await CreateTaskAsync($"{tag} wrong status", status: 0, priority: TaskPriority.High);
+            await CreateTaskAsync($"{tag} wrong priority", status: 1, priority: TaskPriority.Low);
+            await CreateTaskAsync("no tag", status: 1, priority: TaskPriority.High);
+
+            var page = await GetPageAsync($"/api/tasks?search={tag}&status=InProgress&priority=High");
+
+            var only = Assert.Single(page.Items);
+            Assert.Equal(match.Id, only.Id);
+            Assert.Equal(1, page.TotalCount);
+        }
     }
 }

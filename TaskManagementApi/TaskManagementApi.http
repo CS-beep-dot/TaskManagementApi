@@ -1,4 +1,4 @@
-@TaskManagementApi_HostAddress = http://localhost:5264
+@TaskManagementApi_HostAddress = https://localhost:7267
 
 # Seeded data (see AppDbContext.OnModelCreating):
 #   Projects: 1 = Website, 2 = Mobile App
@@ -7,6 +7,9 @@
 # Task ids come from a SQL identity column and are never reused.
 # The id-based requests below (1, 2) only match on a fresh database.
 # After that, use the ids returned by the POST requests.
+
+###
+
 
 ### Get a Manager token
 # @name managerLogin
@@ -43,7 +46,7 @@ Content-Type: application/json
 
 { "assigneeId": 99999 }
 
-###
+### No token (expect 401)
 GET {{TaskManagementApi_HostAddress}}/api/tasks
 Accept: application/json
 
@@ -66,7 +69,7 @@ Content-Type: application/json
   "description": "Cover create, update, delete and missing task",
   "status": 1,
   "priority": 2,
-  "dueDate": "2026-12-05T00:00:00Z",
+  "dueDate": "2027-12-05T00:00:00Z",
   "projectId": 1
 }
 
@@ -81,12 +84,13 @@ Content-Type: application/json
   "description": "Document the endpoints and how to run the tests",
   "status": 0,
   "priority": 1,
-  "dueDate": "2026-12-01T00:00:00Z",
+  "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 2
 }
 
 ###
 GET {{TaskManagementApi_HostAddress}}/api/tasks/1
+Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ###
 DELETE {{TaskManagementApi_HostAddress}}/api/tasks/1
@@ -102,7 +106,7 @@ Content-Type: application/json
   "description": "Document the endpoints and how to run the tests",
   "status": 0,
   "priority": 1,
-  "dueDate": "2026-12-01T00:00:00Z",
+  "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 2
 }
 
@@ -110,6 +114,7 @@ Content-Type: application/json
 
 ### GET unknown id (expect 404)
 GET {{TaskManagementApi_HostAddress}}/api/tasks/999
+Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ### PUT unknown id (expect 404) - body must be valid, otherwise you get 400 instead
 PUT {{TaskManagementApi_HostAddress}}/api/tasks/999
@@ -121,7 +126,7 @@ Content-Type: application/json
   "description": "Valid body, unknown id",
   "status": 0,
   "priority": 0,
-  "dueDate": "2026-12-01T00:00:00Z",
+  "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
 }
 
@@ -131,6 +136,7 @@ Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ### GET the task deleted earlier (expect 404)
 GET {{TaskManagementApi_HostAddress}}/api/tasks/1
+Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ### DELETE the same task again (expect 404)
 DELETE {{TaskManagementApi_HostAddress}}/api/tasks/1
@@ -148,7 +154,7 @@ Content-Type: application/json
   "description": "Blank title",
   "status": 0,
   "priority": 0,
-  "dueDate": "2026-12-01T00:00:00Z",
+  "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
 }
 
@@ -175,7 +181,7 @@ Content-Type: application/json
   "description": "status 99 does not exist",
   "status": 99,
   "priority": 0,
-  "dueDate": "2026-12-01T00:00:00Z",
+  "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
 }
 
@@ -189,7 +195,7 @@ Content-Type: application/json
   "description": "Blank title",
   "status": 0,
   "priority": 0,
-  "dueDate": "2026-12-01T00:00:00Z",
+  "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
 }
 
@@ -205,7 +211,7 @@ Content-Type: application/json
   "description": "projectId is missing",
   "status": 0,
   "priority": 0,
-  "dueDate": "2026-12-01T00:00:00Z"
+  "dueDate": "2027-12-01T00:00:00Z"
 }
 
 ### POST with a project that does not exist (expect 400 "Project 999 does not exist.")
@@ -218,7 +224,7 @@ Content-Type: application/json
   "description": "projectId 999",
   "status": 0,
   "priority": 0,
-  "dueDate": "2026-12-01T00:00:00Z",
+  "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 999
 }
 
@@ -226,15 +232,26 @@ Content-Type: application/json
 
 ### Filter by InProgress (expect 200 and only matching tasks)
 GET {{TaskManagementApi_HostAddress}}/api/tasks?status=InProgress
+Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ### Filter by Completed (expect 200 and [] if none are completed)
 GET {{TaskManagementApi_HostAddress}}/api/tasks?status=Completed
+Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ### Invalid status filter (expect 400)
 GET {{TaskManagementApi_HostAddress}}/api/tasks?status=abc
+Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ### Filter by assignee
 GET {{TaskManagementApi_HostAddress}}/api/tasks?assigneeId=1
+Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ### Paging
 GET {{TaskManagementApi_HostAddress}}/api/tasks?page=1&pageSize=5
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+
+### ---------- TASK-08: search, sorting, paging ----------
+
+### Combined filters + sort (check the app console for the SQL)
+GET {{TaskManagementApi_HostAddress}}/api/tasks?status=Pending&priority=Medium&projectId=2&search=README&sort=-dueDate&page=1&pageSize=20
+Authorization: Bearer {{managerLogin.response.body.$.token}}

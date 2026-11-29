@@ -1,84 +1,46 @@
 # Task Management REST API
 
-ASP.NET Core Web API for managing tasks. Data is stored in SQL Server through EF Core, so it survives application restarts. Endpoints are protected with JWT bearer tokens and role-based policies; see [SECURITY.md](SECURITY.md) for details.
+ASP.NET Core Web API for managing tasks. Data is stored in SQL Server through EF Core. Endpoints are protected with JWT bearer tokens and role-based policies; see [SECURITY.md](SECURITY.md).
 
 ## Requirements
 - .NET SDK 10
 - SQL Server LocalDB (or another SQL Server)
-- EF Core tool (install once):
-
-```bash
-dotnet tool install --global dotnet-ef
-```
+- EF Core tool: `dotnet tool install --global dotnet-ef`
 
 ## Setup
-Run from this folder (the one containing `TaskManagementApi.slnx`).
+Run from the folder containing `TaskManagementApi.slnx`.
 
-**1. Connection string**
+**1. Connection string.** `ConnectionStrings:AppDbConnection` in `TaskManagementApi/appsettings.json`. The default uses LocalDB with Windows authentication, so it has no password.
 
-It is in `TaskManagementApi/appsettings.json` under `ConnectionStrings:AppDbConnection`. The default uses LocalDB with Windows authentication, so it contains no password. To use another server, change it there.
-
-**2. Set the JWT signing key (private, once per machine)**
-
-The key that signs tokens is a secret, so it is **not** in `appsettings.json` or in git. Store it with .NET User Secrets, which keeps it in your user profile, outside the repository.
-
-Generate a random key (at least 32 characters). Either of these works:
-
-```bash
-openssl rand -base64 48
-```
-
-```powershell
-[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
-```
-
-The PowerShell command needs PowerShell 7 (`pwsh`). Then save the key:
+**2. JWT signing key (once per machine).** The key is a secret, so it is not in `appsettings.json` or git. Generate one of at least 32 characters (`openssl rand -base64 48`, or in PowerShell 7 `[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))`) and store it in User Secrets:
 
 ```bash
 dotnet user-secrets set "Jwt:SigningKey" "<paste-your-key-here>" --project TaskManagementApi
 ```
 
-Check it with `dotnet user-secrets list --project TaskManagementApi`. In Visual Studio you can also right-click the `TaskManagementApi` project and choose **Manage User Secrets**, then add:
+Check it with `dotnet user-secrets list --project TaskManagementApi`, or in Visual Studio right-click the project → **Manage User Secrets**. `Jwt:Issuer` and `Jwt:Audience` are already in `appsettings.json`; if any of the three is missing, the app stops with `Jwt:... is missing.` User Secrets load only in `Development`; on a server use the environment variable `Jwt__SigningKey` or a secret store.
 
-```json
-{
-  "Jwt:SigningKey": "<paste-your-key-here>"
-}
-```
-
-`Jwt:Issuer` and `Jwt:Audience` are not secret and are already in `appsettings.json`. If any of the three values is missing, the app stops at startup with `Jwt:... is missing.`
-
-User Secrets are only loaded in the `Development` environment. On a server, set the key as the environment variable `Jwt__SigningKey` (double underscore) or use a secret store.
-
-**3. Create the database**
+**3. Create the database.** Applies the migrations and seeds 2 projects and 2 users. Migrations live in Infrastructure; the API is the startup project because it holds the connection string.
 
 ```bash
 dotnet ef database update --project TaskManagementApi.Infrastructure --startup-project TaskManagementApi
 ```
 
-This applies the migrations and adds starter data (2 projects, 2 users). Migrations live in the Infrastructure project, and the API project is the startup project because it holds the connection string.
-
-**4. Run the API**
+**4. Run the API.**
 
 ```bash
-dotnet run --project TaskManagementApi
+dotnet run --project TaskManagementApi --launch-profile https
 ```
 
-It listens on `http://localhost:5264` (and `https://localhost:7267` with the `https` profile). The launch profiles set `ASPNETCORE_ENVIRONMENT=Development`, which the token endpoint below needs.
+It listens on `https://localhost:7267` and `http://localhost:5264`. The launch profiles set `ASPNETCORE_ENVIRONMENT=Development`, which the token endpoint needs.
 
-**5. Get a token**
-
-In Development, `POST /api/dev/token` returns a signed token for any user and role:
+**5. Get a token.** In Development, `POST /api/dev/token` returns a signed token for any user and role:
 
 ```bash
-curl -X POST http://localhost:5264/api/dev/token -H "Content-Type: application/json" -d "{\"userId\": 1, \"role\": \"Manager\"}"
+curl -k -X POST https://localhost:7267/api/dev/token -H "Content-Type: application/json" -d "{\"userId\": 1, \"role\": \"Manager\"}"
 ```
 
-The response is `{ "token": "eyJ..." }`. Send it on protected requests:
-
-```
-Authorization: Bearer eyJ...
-```
+Send the returned token as `Authorization: Bearer eyJ...`. Tokens expire after 30 minutes. The endpoint returns 404 outside Development, because it is a development-only issuer, not a real login.
 
 | Role | Can do |
 |---|---|
@@ -86,67 +48,90 @@ Authorization: Bearer eyJ...
 | `Manager` | Create, update, assign and delete any task |
 | any other role, e.g. `User` | Create tasks; update only tasks assigned to them (their `userId`) |
 
-Tokens expire after 30 minutes; request a new one when you get 401. The endpoint returns 404 outside Development, because it is a development-only issuer, not a real login.
-
 ## Reset the database
 ```bash
 dotnet ef database drop --project TaskManagementApi.Infrastructure --startup-project TaskManagementApi
 dotnet ef database update --project TaskManagementApi.Infrastructure --startup-project TaskManagementApi
 ```
 
-> **Upgrading from an older version?** The migrations were recreated when the solution was split into layers. An existing `TaskManagementDb` will not update, so drop and recreate it with the commands above.
+> **Upgrading from an older version?** The migrations were recreated when the solution was split into layers, so an existing `TaskManagementDb` must be dropped and recreated.
 
 ## Endpoints
 | Method | Route | Who can call it | Success | Failure |
 |---|---|---|---|---|
 | POST | `/api/dev/token` | anyone, Development only | 200 with `{ token }` | 404 outside Development |
-| GET | `/api/tasks` | anyone | 200 | none |
-| GET | `/api/tasks/{id}` | anyone | 200 | 404 unknown ID |
+| GET | `/api/tasks` | any valid token | 200 | 400 invalid filter |
+| GET | `/api/tasks/{id}` | any valid token | 200 | 404 unknown ID |
 | POST | `/api/tasks` | any valid token | 201 with `Location` header | 400 invalid body or unknown project |
 | PUT | `/api/tasks/{id}` | `Manager`, `Admin`, or the task's assignee | 200 | 404 unknown ID, 400 invalid body or unknown project |
 | PUT | `/api/tasks/{id}/assignee` | `Manager`, `Admin` | 200 | 404 unknown ID, 400 unknown user |
 | DELETE | `/api/tasks/{id}` | `Manager`, `Admin` | 204 | 404 unknown ID |
 | DELETE | `/api/projects/{id}` | `Admin` | 204 (also deletes the project's tasks) | 404 unknown ID |
 
-Every endpoint except the anonymous ones also returns **401** without a valid token and **403** when the token's role or user is not allowed.
-
-To assign or unassign a task, send `{ "assigneeId": 2 }` or `{ "assigneeId": null }` to `PUT /api/tasks/{id}/assignee`.
+Every endpoint except `/api/dev/token` returns **401** without a valid token and **403** when the role or user is not allowed. To assign or unassign, send `{ "assigneeId": 2 }` or `{ "assigneeId": null }` to `PUT /api/tasks/{id}/assignee`.
 
 ### Task fields
 | Field | Notes |
 |---|---|
-| `title` | required, max 200 characters |
+| `title` | required, max 150 characters |
 | `description` | required, max 800 characters |
 | `status` | `0` Pending, `1` InProgress, `2` Completed |
 | `priority` | `0` Low, `1` Medium, `2` High |
-| `dueDate` | required, ISO 8601 date |
+| `dueDate` | required, ISO 8601, must be in the future |
 | `projectId` | required, must be an existing project |
 | `assigneeId` | read-only in `POST` and `PUT`; set it with `PUT /api/tasks/{id}/assignee` |
 
 ### Task list: filters and paging
-`GET /api/tasks?status=Pending&assigneeId=1&page=2&pageSize=5`
+`GET /api/tasks?status=Pending&priority=High&projectId=1&search=report&sort=dueDate&page=1&pageSize=20`
 
 | Parameter | Default | Notes |
 |---|---|---|
-| `status` | none | `Pending`, `InProgress`, `Completed`. An unknown name returns 400 |
-| `assigneeId` | none | Only tasks assigned to that user |
-| `page` | 1 | Starts at 1. Values below 1 are treated as 1 |
-| `pageSize` | 10 | Maximum 100. Larger values are capped at 100 |
+| `status` | none | `Pending`, `InProgress`, `Completed`; unknown name → 400 |
+| `priority` | none | `Low`, `Medium`, `High`; unknown name → 400 |
+| `projectId` | none | Tasks in that project |
+| `assigneeId` | none | Tasks assigned to that user |
+| `search` | none | Text in the title or description |
+| `sort` | `Id` | `dueDate` (earliest first) or `-dueDate` (latest first); any other value sorts by `Id` |
+| `page` | 1 | Values below 1 become 1 |
+| `pageSize` | 20 | Capped at 100; values below 1 become 20 |
 
-The response contains `items`, `page`, `pageSize`, `totalCount` and `totalPages`. Filtering, counting and paging run in SQL, so the full table is never loaded into memory.
+Filters combine with AND. Tasks with the same due date are ordered by `Id`, so pages never repeat or skip a task. A page past the end returns empty `items` with the correct `totalCount`. The response contains `items`, `page`, `pageSize`, `totalCount` and `totalPages`.
+
+### SQL and performance notes
+One list request runs two queries. EF Core logged this for `?status=Pending&priority=Medium&projectId=2&search=README&sort=-dueDate`:
+
+```sql
+SELECT COUNT(*)
+FROM [Tasks] AS [t]
+WHERE [t].[Status] = @status AND [t].[Priority] = @priority AND [t].[ProjectId] = @projectId
+  AND ([t].[Title] LIKE @search_contains ESCAPE N'\' OR [t].[Description] LIKE @search_contains0 ESCAPE N'\')
+
+SELECT [t].[Id], [t].[AssigneeId], [t].[Description], [t].[DueDate], [t].[Priority], [t].[ProjectId], [t].[Status], [t].[Title]
+FROM [Tasks] AS [t]
+WHERE ... -- same filters
+ORDER BY [t].[DueDate] DESC, [t].[Id]
+OFFSET @p ROWS FETCH NEXT @p6 ROWS ONLY
+```
+
+- **In SQL, read-only.** Filtering, counting, sorting and paging run in SQL with `AsNoTracking`, so the table is never loaded into memory and no change tracking is done.
+- **Order of steps.** Filter → count → sort → `Skip`/`Take`, so `totalCount` counts all matches, not one page.
+- **Tiebreaker.** `ThenBy(t => t.Id)` becomes `ORDER BY ..., [t].[Id]`; without it, equal due dates may come back in a different order each time.
+- **Page size cap.** 100, so one request cannot read the whole table.
+- **Indexes.** `Status` is indexed, and EF Core indexes the `ProjectId` and `AssigneeId` foreign keys. `DueDate` is not, so `sort=dueDate` sorts on every request; add an index if the table grows.
+- **Search.** `Contains` becomes `LIKE '%text%'`; a leading `%` cannot use an index, so it scans the filtered rows. Use full-text search for large tables.
+- **Deep pages.** `OFFSET` reads every skipped row, so `page=5000` is slower than `page=1`. Cursor (keyset) pagination avoids this, but cannot jump to page N.
 
 ## Sample requests
-`TaskManagementApi/TaskManagementApi.http` contains a request for every endpoint, plus the 404 and 400 cases. Update the host address at the top to match your port, then run the requests from Visual Studio or the VS Code REST Client extension.
+`TaskManagementApi/TaskManagementApi.http` has a request for every endpoint plus the 400, 401 and 404 cases. Run it from Visual Studio or the VS Code REST Client extension.
 
-Run the two login requests at the top (`managerLogin`, `userLogin`) first. The other requests read the token from their responses, so no token is ever pasted into the file. Run the logins again when requests start returning 401.
+- **Use the HTTPS host** (`https://localhost:7267`). `UseHttpsRedirection` redirects HTTP to HTTPS, and clients drop the `Authorization` header on redirect, so requests to the HTTP address return 401.
+- **Run `managerLogin` and `userLogin` first.** The other requests read the token from their responses, so nothing is pasted. Run them again when you get 401.
 
-## SQL examples
-`sql-examples.sql` contains the join, paging, grouping, foreign key and cascade queries.
+`sql-examples.sql` contains join, paging, grouping, foreign key and cascade queries.
 
 ## Architecture
-The solution follows clean architecture with four projects. Dependencies point inward: Domain is at the center and depends on nothing.
+Clean architecture with four projects. Dependencies point inward: Domain is at the center and depends on nothing.
 
-### Project dependencies
 ```mermaid
 flowchart TD
     Api["<b>API</b><br/>TaskManagementApi"]
@@ -163,9 +148,8 @@ flowchart TD
     Tests --> Api
 ```
 
-An arrow means "references". There is no arrow out of Domain, and no arrow from Application to Infrastructure or API. `ArchitectureTests` checks both rules.
+An arrow means "references". Nothing points out of Domain, and Application points to neither Infrastructure nor API; `ArchitectureTests` checks both rules.
 
-### Request flow
 ```mermaid
 flowchart LR
     Client(["HTTP client"])
@@ -183,55 +167,38 @@ flowchart LR
     Repo --> Db
 ```
 
-`TaskService` only knows the `ITaskRepository` interface. `Program.cs` connects the interfaces to their implementations through dependency injection.
+- **Domain:** entities and enums only; no EF Core or ASP.NET Core reference.
+- **Application:** business logic, DTOs, validators and `ITaskRepository`; reaches the database only through that interface.
+- **Infrastructure:** `EfTaskRepository` (EF Core + SQL Server), `AppDbContext` and the migrations.
+- **API:** controllers, error handling, and the dependency injection wiring in `Program.cs`.
 
-- **Domain** contains the entities and enums only. It has no reference to EF Core or ASP.NET Core.
-- **Application** contains the business logic, DTOs and the `ITaskRepository` interface. It reaches the database only through that interface.
-- **Infrastructure** implements `ITaskRepository` with EF Core and SQL Server (`EfTaskRepository`), and holds `AppDbContext` and the migrations.
-- **API** contains the controllers and wires everything together in `Program.cs`.
-
-## Design
-- `TasksController` is thin: it calls `ITaskService` and maps the result to a status code.
-- `TaskService` holds the business logic and uses `ITaskRepository`, so it does not depend on EF Core.
-- The service, the repository and `AppDbContext` are registered as scoped, so one request shares one `DbContext`.
-- The service returns `null` or `false` for a missing task, and the controller turns that into 404.
-- A task belongs to one project (required) and has an optional assignee.
-- Deleting a project deletes its tasks. Deleting a user keeps their tasks and clears the assignee.
-- Indexes: unique `Project.Name`, unique `User.Email`, and `Status`, `ProjectId` and `AssigneeId` on tasks. They are configured in `AppDbContext`, which keeps Domain free of EF Core attributes.
-- IDs are generated by the database.
-- Request validation uses DTO attributes, and `[ApiController]` returns 400 automatically.
-
-## Architecture decisions
+## Design decisions
 | Decision | Reason |
 |---|---|
-| Split into Domain, Application, Infrastructure and API projects | The compiler enforces the layers. Application code cannot use `AppDbContext` because the Application project does not reference Infrastructure. |
-| `ITaskRepository` is defined in Application and implemented in Infrastructure | Business logic depends on an abstraction, not on EF Core (dependency inversion). The database could be replaced without changing `TaskService`. |
-| One repository for tasks, with `ProjectExistsAsync` and `UserExistsAsync` on it | The service only needs existence checks for projects and users, so separate repositories for them would add code without benefit. |
-| `SaveChangesAsync` is on the repository | The service decides when a unit of work is complete. With one repository, a separate unit-of-work interface is not needed yet. |
-| `GetByIdAsync` and `GetByIdForUpdateAsync` are separate | Reads use `AsNoTracking` for speed. Updates and deletes need a tracked entity so EF Core can save the changes. |
-| Indexes and relationships are configured in `AppDbContext`, not with attributes on entities | `[Index]` is an EF Core attribute. Keeping it out of Domain means Domain has no EF Core reference. |
-| Validation attributes are on the Application DTOs | Validation belongs to the use case, not the HTTP layer. `[ApiController]` still runs it automatically and returns 400. |
-| Reference checks (project and user exist) are in `TaskService` | They are business rules, so they live in Application. The service throws `InvalidReferenceException`, and the controller only maps it to 400. |
-| Entities are mapped to `TaskResponseDto` in the service | Entities are never returned from the API, so their navigation properties and internal shape stay private. |
-| Service, repository and `AppDbContext` are registered as scoped | A `DbContext` is not thread-safe and should live for one request. Everything that uses it has the same lifetime. |
-| Public API behavior was kept unchanged | Routes, status codes and JSON shapes are the same as before the refactor. The integration tests, written before the split, still pass. |
+| Four projects: Domain, Application, Infrastructure, API | The compiler enforces the layers: Application cannot use `AppDbContext` because it does not reference Infrastructure. |
+| `ITaskRepository` in Application, implemented in Infrastructure | Business logic depends on an abstraction, not EF Core (dependency inversion), so the database could change without touching `TaskService`. |
+| One task repository, with `ProjectExistsAsync` and `UserExistsAsync` | The service only needs existence checks for projects and users; separate repositories would add code without benefit. |
+| `SaveChangesAsync` on the repository | The service decides when a unit of work is complete; with one repository, a unit-of-work interface is not needed yet. |
+| Separate `GetByIdAsync` and `GetByIdForUpdateAsync` | Reads use `AsNoTracking`; updates and deletes need a tracked entity so EF Core can save changes. |
+| Thin controller | `TasksController` calls `ITaskService` and maps results to status codes; the service returns `null`/`false` for a missing task, which becomes 404. |
+| FluentValidation validators in Application, called by the controller | Validation belongs to the use case. Calling it in each action keeps it visible, and `ValidationProblem` gives errors the same ProblemDetails shape as other errors. |
+| Reference checks in `TaskService` | They are business rules. The service throws `InvalidReferenceException`, which becomes 400. |
+| Entities mapped to `TaskResponseDto` in the service | Entities are never returned, so navigation properties and internal shape stay private. |
+| Indexes and relationships in `AppDbContext`, not entity attributes | Keeps Domain free of EF Core. Indexes: unique `Project.Name`, unique `User.Email`, and `Status`, `ProjectId`, `AssigneeId` on tasks. |
+| Relationships | A task has one required project and an optional assignee. Deleting a project deletes its tasks; deleting a user keeps their tasks and clears the assignee. IDs are generated by the database. |
+| Service, repository and `AppDbContext` are scoped | A `DbContext` is not thread-safe and should live for one request; everything using it shares that lifetime. |
+| Public API kept unchanged by the layer split | Routes, status codes and JSON shapes stayed the same, and the integration tests written before the split still pass. |
 
 ## Tests
-Integration and architecture tests, written with xUnit, are in `TaskManagementApi.Tests`.
-
-```bash
-dotnet test
-```
-
-Or use Test Explorer in Visual Studio. The tests use SQL Server LocalDB, so they run on Windows only.
+xUnit integration and architecture tests are in `TaskManagementApi.Tests`. Run `dotnet test` or use Test Explorer. They use SQL Server LocalDB, so they run on Windows only, and they do not need your User Secrets: `ApiFactory` sets its own issuer, audience and signing key.
 
 ### How the integration tests work
-`ApiFactory` extends `WebApplicationFactory<Program>` and starts the real API in memory, so requests go through the full pipeline: routing, model validation, controllers, services, the repository and EF Core.
+`ApiFactory` extends `WebApplicationFactory<Program>` and runs the real API in memory, through routing, validation, controllers, services, the repository and EF Core.
 
-- **Separate database.** The factory replaces the app's `AppDbContext` registration with one that points to a new LocalDB database named `TaskApi_Test_<guid>`. Your real `TaskManagementDb` is never touched.
-- **Real migrations.** On startup the factory runs `Database.Migrate()`, so the schema and seed data (projects 1 and 2, users 1 and 2) match production.
-- **Cleanup.** When the tests finish, `DisposeAsync` deletes the test database.
-- **One database per test class.** `TaskApiTests` uses `IClassFixture<ApiFactory>`, so its tests share one database. Tests create their own data and check only that data, so they do not depend on each other or on run order.
+- **Separate database.** `AppDbContext` points to a new LocalDB database `TaskApi_Test_<guid>`; your `TaskManagementDb` is never touched.
+- **Real migrations.** `Database.Migrate()` runs on startup, so schema and seed data (projects 1–2, users 1–2) match production.
+- **Cleanup.** `DisposeAsync` deletes the test database.
+- **Shared per class.** `TaskApiTests` uses `IClassFixture<ApiFactory>`, so its tests share one database. Each test checks only data it created, so order does not matter.
 
 ### Test files
 | File | Purpose |
@@ -239,60 +206,64 @@ Or use Test Explorer in Visual Studio. The tests use SQL Server LocalDB, so they
 | `ApiFactory.cs` | Starts the API with a temporary test database and removes it afterwards |
 | `TestTokens.cs` | Creates signed test tokens; optional parameters make expired, forged or wrong-issuer/audience tokens |
 | `TaskApiTests.cs` | HTTP integration tests for `/api/tasks` |
+| `ErrorResponseTests.cs` | 400, 404 and 500 responses have the ProblemDetails shape; a production 500 leaks no details |
 | `TokenValidationTests.cs` | Bad tokens are rejected with 401 |
 | `ProjectAuthTests.cs` | Only Admin can delete projects |
 | `TaskAssignAuthTests.cs` | Only Manager and Admin can assign tasks |
 | `TaskUpdateAuthTests.cs` | Per-user task update rule |
-| `ArchitectureTests.cs` | Checks the dependency rules between layers |
-
-The tests do not need your User Secrets. `ApiFactory` sets its own test-only issuer, audience and signing key, and `TestTokens` signs tokens with them.
+| `ArchitectureTests.cs` | Dependency rules between layers |
 
 ### Integration tests (`TaskApiTests`)
 | Test | Checks |
 |---|---|
 | `GetTasks_ReturnsOk` | `GET /api/tasks` returns 200 |
-| `PostTask_ValidBody_ReturnsCreatedAndTaskCanBeFetched` | `POST` returns 201 with a `Location` header, and that location returns the task |
-| `PostTask_InvalidBody_ReturnsBadRequest` | Empty title, blank title or unknown project returns 400 |
-| `PostTask_MissingDueDate_ReturnsBadRequest` | A missing `dueDate` returns 400 |
-| `UnknownId_ReturnsNotFound` | `GET`, `PUT` and `DELETE` on an unknown ID return 404 |
-| `PutTask_Existing_ReturnsOkAndChangesAreSaved` | `PUT` returns 200 and the change is saved |
-| `DeleteTask_Existing_ReturnsNoContentAndTaskIsGone` | `DELETE` returns 204 and the task is gone |
-| `GetTasks_PageSizeOver100_IsCappedAt100` | `pageSize` above 100 is capped at 100 |
+| `PostTask_ValidBody_ReturnsCreatedAndTaskCanBeFetched` | 201 with a `Location` header that returns the task |
+| `PostTask_InvalidBody_ReturnsBadRequest` | Empty or blank title, or unknown project → 400 |
+| `PostTask_MissingDueDate_ReturnsBadRequest` | Missing `dueDate` → 400 |
+| `UnknownId_ReturnsNotFound` | `GET`, `PUT`, `DELETE` on an unknown ID → 404 |
+| `PutTask_Existing_ReturnsOkAndChangesAreSaved` | 200 and the change is saved |
+| `DeleteTask_Existing_ReturnsNoContentAndTaskIsGone` | 204 and the task is gone |
+| `GetTasks_PageSizeOver100_IsCappedAt100` | `pageSize` above 100 → 100 |
 | `GetTasks_StatusFilter_ReturnsOnlyMatchingTasks` | `?status=Completed` returns only completed tasks |
+| `GetTasks_TotalCount_CountsAllMatches_NotOnlyCurrentPage` | `totalCount` counts every match, not one page |
+| `GetTasks_SortByDueDate_ReturnsTasksInDateOrder` | `sort=dueDate` and `-dueDate` return date order |
+| `GetTasks_SameDueDate_IsOrderedById` | Equal due dates are ordered by `Id` |
+| `GetTasks_PageBeyondEnd_ReturnsEmptyItemsWithCorrectTotal` | Past the end → no items, correct `totalCount` |
+| `GetTasks_PageBelowOne_IsTreatedAsPageOne` | `page` ≤ 0 → page 1 |
+| `GetTasks_PageSizeBelowOne_FallsBackToDefault` | `pageSize` ≤ 0 → 20 |
+| `GetTasks_CombinedFilters_ReturnOnlyTasksMatchingAll` | `status` + `priority` + `search` return only full matches |
+
+The paging tests put a unique GUID in their task titles and search for it, so other tests' tasks are not counted.
 
 ### Authorization tests
 | File | Tests | Expected |
 |---|---|---|
-| `TokenValidationTests` | no token, malformed, forged, expired, wrong issuer, wrong audience | 401 |
-| | valid token | accepted |
+| `TokenValidationTests` | no token, malformed, forged, expired, wrong issuer, wrong audience / valid token | 401 / accepted |
 | `ProjectAuthTests` | Admin / Manager / no token / unknown id deletes a project | 204 / 403 / 401 / 404 |
 | `TaskAssignAuthTests` | Manager / Admin / User / no token assigns; unknown task; unknown user | 200 / 200 / 403 / 401 / 404 / 400 |
 | `TaskUpdateAuthTests` | owner / other user / Manager / no token updates; unknown task | 200 / 403 / 200 / 401 / 404 |
 
 ### Architecture tests (`ArchitectureTests`)
-| Test | Checks |
-|---|---|
-| `Domain_DoesNotReference_Application_Infrastructure_OrApi` | The Domain assembly does not reference Application, Infrastructure, the API project, EF Core or ASP.NET Core |
-| `Application_DoesNotReference_Infrastructure_OrApi` | The Application assembly does not reference Infrastructure, the API project, EF Core or ASP.NET Core |
-
-The tests read the assemblies each layer actually uses (`GetReferencedAssemblies()`), so they need no extra packages.
+Using `GetReferencedAssemblies()`, so no extra packages are needed:
+- `Domain_DoesNotReference_Application_Infrastructure_OrApi`: Domain references none of Application, Infrastructure, API, EF Core or ASP.NET Core.
+- `Application_DoesNotReference_Infrastructure_OrApi`: Application references none of Infrastructure, API, EF Core or ASP.NET Core.
 
 ### Adding a new integration test
-1. Add a `[Fact]` or `[Theory]` method to `TaskApiTests`.
-2. Use `_client` to send requests.
-3. Use `CreateTaskAsync(title, status)` when the test needs an existing task.
-4. Assert on data your test created, not on total counts, because other tests in the class share the database.
+1. Add a `[Fact]` or `[Theory]` to `TaskApiTests` and send requests with `_client`.
+2. Use `CreateTaskAsync(title, status, priority, date)` (all optional) when the test needs an existing task.
+3. Assert only on data your test created, because the class shares one database.
 
 ### Troubleshooting
-- **The app stops with `Jwt:SigningKey is missing.`:** you skipped setup step 2. Set the key with `dotnet user-secrets set`.
-- **Every protected request returns 401:** the token is missing, expired (30 minutes) or was created by a run with a different signing key. Get a new one from `POST /api/dev/token`.
-- **`POST /api/dev/token` returns 404:** the app is not running in `Development`. Use a launch profile, or set `ASPNETCORE_ENVIRONMENT=Development`.
-- **All tests fail with `PendingModelChangesWarning`:** the model in `AppDbContext` changed without a migration. Add one:
+- **`Jwt:SigningKey is missing.`:** set the key (setup step 2).
+- **`IDX10720 ... key size must be greater than 256 bits` on `/api/dev/token`:** the signing key is shorter than 32 characters; set a longer one and restart the app.
+- **Every protected request returns 401:** the token is missing or expired, was signed with a different key, or the request went to the HTTP address. Use HTTPS and get a new token.
+- **`POST /api/dev/token` returns 404:** the app is not in `Development`. Use a launch profile or set `ASPNETCORE_ENVIRONMENT=Development`.
+- **All tests fail with `PendingModelChangesWarning`:** the model changed without a migration:
   ```bash
   dotnet ef migrations add <Name> --project TaskManagementApi.Infrastructure --startup-project TaskManagementApi
   ```
-- **Cannot connect to `(localdb)\mssqllocaldb`:** check that LocalDB is installed and running with `sqllocaldb info mssqllocaldb`.
-- **Leftover `TaskApi_Test_*` databases:** they can remain if a test run is stopped halfway. Delete them in SQL Server Object Explorer.
+- **Cannot connect to `(localdb)\mssqllocaldb`:** check LocalDB with `sqllocaldb info mssqllocaldb`.
+- **Leftover `TaskApi_Test_*` databases:** a stopped test run can leave them; delete them in SQL Server Object Explorer.
 
 ## Project layout
 ```
@@ -301,8 +272,8 @@ TaskManagementApi/
 ├─ README.md
 ├─ SECURITY.md                        authentication, authorization and secrets
 ├─ sql-examples.sql
-├─ TaskManagementApi/                 API: controllers, Authorization/, Program.cs, appsettings
-├─ TaskManagementApi.Application/     DTOs, services, ITaskRepository, exceptions
+├─ TaskManagementApi/                 API: controllers, Authorization/, ErrorHandling/, Program.cs, .http, appsettings
+├─ TaskManagementApi.Application/     DTOs, services, validators, ITaskRepository, exceptions
 ├─ TaskManagementApi.Domain/          entities and enums
 ├─ TaskManagementApi.Infrastructure/  AppDbContext, migrations, EfTaskRepository
 └─ TaskManagementApi.Tests/           integration and architecture tests
