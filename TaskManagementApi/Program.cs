@@ -76,6 +76,7 @@ namespace TaskManagementApi
 
             //service registration
             builder.Services.AddSingleton<IAuthorizationHandler, CanUpdateTaskHandler>();
+            builder.Services.AddSingleton(TimeProvider.System);
 
             builder.Services.AddScoped<ITaskService, TaskService>();
             builder.Services.AddScoped<ITaskRepository, EfTaskRepository>();
