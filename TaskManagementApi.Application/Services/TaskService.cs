@@ -136,10 +136,8 @@ namespace TaskManagementApi.Application.Services
             if (task == null)
                 return null;
 
-            if (task.CanTransitionTo(task.Status))
-            {
+            if (!task.CanTransitionTo(newStatus))
                 throw new InvalidStatusException($"cannot change {task.Status} to {newStatus}");
-            }
 
             task.ChangeStatus(newStatus, _timeProvider.GetUtcNow());
 
@@ -156,6 +154,7 @@ namespace TaskManagementApi.Application.Services
             Priority = task.Priority,
             DueDate = task.DueDate,
             Status = task.Status,
+            CompletedAt = task.CompletedAt,
             ProjectId = task.ProjectId,
             AssigneeId = task.AssigneeId
         };

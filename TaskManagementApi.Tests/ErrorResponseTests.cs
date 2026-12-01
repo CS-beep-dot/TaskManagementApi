@@ -31,13 +31,11 @@ namespace TaskManagementApi.Tests
         private static object Body(
             string title = "Test task",
             int projectId = 1,
-            int status = 0,
             int priority = 1,
             DateTime? dueDate = null) => new
             {
                 title,
                 description = "Test description",
-                status,
                 priority,
                 dueDate = dueDate ?? new DateTime(2030, 1, 1),
                 projectId
@@ -90,24 +88,22 @@ namespace TaskManagementApi.Tests
             Assert.True(json.GetProperty("errors").TryGetProperty("Title", out _));
         }
 
-        [Theory]
-        [InlineData(99, 1, "Status")]
-        [InlineData(0, 99, "Priority")]
-        public async Task PostTask_EnumOutOfRange_Returns400(int status, int priority, string field)
+        [Fact]
+        public async Task PostTask_PriorityOutOfRange_Returns400()
         {
-            var response = await _client.PostAsJsonAsync("/api/tasks", Body(status: status, priority: priority));
+            var response = await _client.PostAsJsonAsync("/api/tasks", Body(priority: 99));
 
             var json = await AssertProblemAsync(response, HttpStatusCode.BadRequest);
-            Assert.True(json.GetProperty("errors").TryGetProperty(field, out _),
-                $"Expected an error for {field}: {json}");
+            Assert.True(json.GetProperty("errors").TryGetProperty("Priority", out _),
+                $"Expected an error for Priority: {json}");
         }
 
         [Fact]
-        public async Task PostTask_LowestEnumValues_AreAccepted()
+        public async Task PostTask_LowestPriority_IsAccepted()
         {
-            // Pending = 0 and Low = 0 must not be rejected (NotEmpty on enums would do that).
+            // Low = 0 must not be rejected (NotEmpty on enums would do that).
             var response = await _client.PostAsJsonAsync("/api/tasks",
-                Body(status: (int)TaskItemStatus.Pending, priority: (int)TaskPriority.Low));
+                Body(priority: (int)TaskPriority.Low));
 
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
@@ -213,6 +209,7 @@ namespace TaskManagementApi.Tests
             public Task<TaskResponseDto?> UpdateTask(int id, UpdateTaskDto taskItem) => throw Boom();
             public Task<TaskResponseDto> CreateTask(CreateTaskDto createTask) => throw Boom();
             public Task<TaskResponseDto?> AssignTask(int id, int? assigneeId) => throw Boom();
+            public Task<TaskResponseDto?> ChangeTaskStatus(int id, TaskItemStatus newStatus) => throw Boom();
             public Task<bool> DeleteTask(int id) => throw Boom();
         }
     }

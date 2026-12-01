@@ -33,19 +33,18 @@ namespace TaskManagementApi.Tests
         }
 
         //helper static
-        private static object ValidBody(string title = "Test task", int projectId = 1, int status = 0, TaskPriority priority = TaskPriority.Medium, DateTime? date = null) => new
+        private static object ValidBody(string title = "Test task", int projectId = 1, TaskPriority priority = TaskPriority.Medium, DateTime? date = null) => new
         {
             title,
             description = "Test description",
-            status,
             priority,
             dueDate = date ?? new DateTime(2030, 1, 1),
             projectId
         };
 
-        private async Task<TaskResponseDto> CreateTaskAsync(string title = "Test task", int status = 0, TaskPriority priority = TaskPriority.Medium, DateTime? date = null)
+        private async Task<TaskResponseDto> CreateTaskAsync(string title = "Test task", TaskPriority priority = TaskPriority.Medium, DateTime? date = null)
         {
-            var post = await _client.PostAsJsonAsync("/api/tasks", ValidBody(title, status: status, priority: priority, date: date ));
+            var post = await _client.PostAsJsonAsync("/api/tasks", ValidBody(title, priority: priority, date: date));
 
             Assert.True(post.StatusCode == HttpStatusCode.Created,
                 $"POST returned {(int)post.StatusCode}: {await post.Content.ReadAsStringAsync()}");
@@ -55,6 +54,16 @@ namespace TaskManagementApi.Tests
             return created;
         }
 
+        private async Task MoveStatusAsync(int taskId, params TaskItemStatus[] steps)
+        {
+            foreach (var step in steps)
+            {
+                var res = await _client.PatchAsJsonAsync($"/api/tasks/{taskId}/status", new { status = step.ToString() });
+
+                Assert.True(res.StatusCode == HttpStatusCode.OK,
+                    $"PATCH to {step} returned {(int)res.StatusCode}: {await res.Content.ReadAsStringAsync()}");
+            }
+        }
 
         // Testes
 
@@ -152,7 +161,6 @@ namespace TaskManagementApi.Tests
             {
                 title = "No due date",
                 description = "Test",
-                status = 0,
                 priority = 1,
                 projectId = 1
                 //due date not sent
@@ -176,7 +184,8 @@ namespace TaskManagementApi.Tests
         [Fact]
         public async Task GetTasks_StatusFilter_ReturnsOnlyMatchingTasks()
         {
-            var created = await CreateTaskAsync("Completed one", status: 2);
+            var created = await CreateTaskAsync("Completed one");
+            await MoveStatusAsync(created.Id, TaskItemStatus.InProgress, TaskItemStatus.Completed);
 
             var response = await _client.GetAsync("/api/tasks?status=Completed&pageSize=100");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -185,7 +194,6 @@ namespace TaskManagementApi.Tests
             Assert.NotNull(page);
             Assert.All(page.Items, item => Assert.Equal(TaskItemStatus.Completed, item.Status));
             Assert.Contains(page.Items, item => item.Id == created.Id);
-              
         }
 
         // ---------- TASK-08: search, sorting, paging ----------
@@ -301,13 +309,18 @@ namespace TaskManagementApi.Tests
         public async Task GetTasks_CombinedFilters_ReturnOnlyTasksMatchingAll()
         {
             var tag = NewTag();
-            // status 1 = InProgress
-            var match = await CreateTaskAsync($"{tag} match", status: 1, priority: TaskPriority.High);
+            // match: tag + InProgress + High
+            var match = await CreateTaskAsync($"{tag} match", priority: TaskPriority.High);
+            await MoveStatusAsync(match.Id, TaskItemStatus.InProgress);
 
             // near misses: each one is wrong on exactly one filter
-            await CreateTaskAsync($"{tag} wrong status", status: 0, priority: TaskPriority.High);
-            await CreateTaskAsync($"{tag} wrong priority", status: 1, priority: TaskPriority.Low);
-            await CreateTaskAsync("no tag", status: 1, priority: TaskPriority.High);
+            await CreateTaskAsync($"{tag} wrong status", priority: TaskPriority.High);
+
+            var wrongPriority = await CreateTaskAsync($"{tag} wrong priority",priority: TaskPriority.Low);
+            await MoveStatusAsync(wrongPriority.Id, TaskItemStatus.InProgress);
+
+            var noTag = await CreateTaskAsync("no tag", priority: TaskPriority.High);
+            await MoveStatusAsync(noTag.Id, TaskItemStatus.InProgress);
 
             var page = await GetPageAsync($"/api/tasks?search={tag}&status=InProgress&priority=High");
 

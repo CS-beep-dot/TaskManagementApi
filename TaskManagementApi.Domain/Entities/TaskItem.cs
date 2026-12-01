@@ -43,8 +43,8 @@ namespace TaskManagementApi.Domain.Entities
         private static readonly Dictionary<TaskItemStatus, TaskItemStatus[]> AllowedTransitions = new()
         {
             [TaskItemStatus.New] = [TaskItemStatus.InProgress],
-            [TaskItemStatus.InProgress] = [TaskItemStatus.Pending, TaskItemStatus.Completed],
-            [TaskItemStatus.Pending] = [TaskItemStatus.InProgress],
+            [TaskItemStatus.InProgress] = [TaskItemStatus.Blocked, TaskItemStatus.Completed],
+            [TaskItemStatus.Blocked] = [TaskItemStatus.InProgress],
             [TaskItemStatus.Completed] = []
         };
     }

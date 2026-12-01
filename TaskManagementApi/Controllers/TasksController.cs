@@ -123,5 +123,23 @@ namespace TaskManagementApi.Controllers
             return Ok(updated);
         }
 
+        [HttpPatch("{id}/status")]
+        public async Task<ActionResult<TaskResponseDto>> ChangeStatusTask(int id, ChangeStatusDto dto)
+        {
+            var existing = await _taskService.GetTaskById(id);
+
+            if (existing is null)
+                return NotFound();
+
+            var auth = await _authorizationService.AuthorizeAsync(User, existing, "CanUpdateTasks");
+            if (!auth.Succeeded) return Forbid();
+
+            var updated = await _taskService.ChangeTaskStatus(id, dto.Status);
+            if (updated is null)
+                return NotFound();
+
+            return Ok(updated);
+
+        }
     }
 }
