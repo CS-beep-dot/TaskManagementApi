@@ -21,6 +21,7 @@ namespace TaskManagementApi.ErrorHandling
         {
             var (status, title, detail) = exception switch
             {
+                InvalidStatusException => (409, "Invalid status transition", exception.Message),
                 InvalidReferenceException => (400, "Invalid reference", exception.Message),
                 NotFoundException    => (404, "Resource not found", exception.Message),
                 _ => (500, "An unexpected error occurred.", _env.IsDevelopment() ? exception.Message : null)
