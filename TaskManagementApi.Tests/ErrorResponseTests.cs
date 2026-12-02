@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TaskManagementApi.Application.DTOs;
 using TaskManagementApi.Application.Services;
 using TaskManagementApi.Domain.Entities;
+using static TaskManagementApi.Tests.TestHelpers;
 
 namespace TaskManagementApi.Tests
 {
@@ -41,7 +42,7 @@ namespace TaskManagementApi.Tests
                 projectId
             };
 
-        // Reads the body as raw JSON and asserts it is ProblemDetails with the expected status.
+        // Reads the body as JSON and asserts it is ProblemDetails with the expected status.
         private static async Task<JsonElement> AssertProblemAsync(HttpResponseMessage response, HttpStatusCode expected)
         {
             var raw = await response.Content.ReadAsStringAsync();
@@ -101,7 +102,7 @@ namespace TaskManagementApi.Tests
         [Fact]
         public async Task PostTask_LowestPriority_IsAccepted()
         {
-            // Low = 0 must not be rejected (NotEmpty on enums would do that).
+            // Low = 0 must not be rejected 
             var response = await _client.PostAsJsonAsync("/api/tasks",
                 Body(priority: (int)TaskPriority.Low));
 
@@ -159,6 +160,20 @@ namespace TaskManagementApi.Tests
 
             await AssertProblemAsync(response, HttpStatusCode.NotFound);
         }
+
+        //------------- 409 --------------
+        [Fact]
+        public async Task IllegalTransition_Returns409()
+        {
+            var task = await CreateTaskAsync(_client);
+
+            var response = await PatchStatusAsync(_client, task.Id, TaskItemStatus.Completed);
+
+            var json = await AssertProblemAsync(response, HttpStatusCode.Conflict);
+            Assert.Equal("Invalid status transition", json.GetProperty("title").GetString());
+        }
+
+
 
         // ---------- 500: no leaking in Production ----------
 

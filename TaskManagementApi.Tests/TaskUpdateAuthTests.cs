@@ -5,7 +5,7 @@ using TaskManagementApi.Application.DTOs;
 
 namespace TaskManagementApi.Tests
 {
-    // Manager/Admin can update any task, a plain user only tasks assigned to them.            (Policy "CanUpdateTasks")
+    // Manager/Admin can update any task, a plain user only tasks assigned to them. (Policy "CanUpdateTasks")
     public class TaskUpdateAuthTests : IClassFixture<ApiFactory>
     {
         // Seeded users: 1 = Nino, 2 = Giorgi
