@@ -51,7 +51,7 @@ GET {{TaskManagementApi_HostAddress}}/api/tasks
 Accept: application/json
 
 ###
-GET {{TaskManagementApi_HostAddress}}/api/tasks?status=Pending
+GET {{TaskManagementApi_HostAddress}}/api/tasks?status=New
 Authorization: Bearer {{managerLogin.response.body.$.token}}
 
 ###
@@ -67,7 +67,6 @@ Content-Type: application/json
 {
   "title": "Add unit tests",
   "description": "Cover create, update, delete and missing task",
-  "status": 1,
   "priority": 2,
   "dueDate": "2027-12-05T00:00:00Z",
   "projectId": 1
@@ -82,7 +81,6 @@ Content-Type: application/json
 {
   "title": "Write README",
   "description": "Document the endpoints and how to run the tests",
-  "status": 0,
   "priority": 1,
   "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 2
@@ -102,13 +100,35 @@ Authorization: Bearer {{managerLogin.response.body.$.token}}
 Content-Type: application/json
 
 {
-  "title": "Ganaxlebuli Taski",
+  "title": "Updated task",
   "description": "Document the endpoints and how to run the tests",
-  "status": 0,
   "priority": 1,
   "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 2
 }
+
+### ---------- Status changes: New -> InProgress -> Completed, InProgress <-> Blocked ----------
+
+### Start the task (expect 200)
+PATCH {{TaskManagementApi_HostAddress}}/api/tasks/2/status
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "status": "InProgress" }
+
+### Finish it (expect 200, completedAt is set)
+PATCH {{TaskManagementApi_HostAddress}}/api/tasks/2/status
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "status": "Completed" }
+
+### Move a completed task back (expect 409)
+PATCH {{TaskManagementApi_HostAddress}}/api/tasks/2/status
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "status": "InProgress" }
 
 ### ---------- 404: unknown ID ----------
 
@@ -124,7 +144,6 @@ Content-Type: application/json
 {
   "title": "Does not exist",
   "description": "Valid body, unknown id",
-  "status": 0,
   "priority": 0,
   "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
@@ -152,7 +171,6 @@ Content-Type: application/json
 {
   "title": "",
   "description": "Blank title",
-  "status": 0,
   "priority": 0,
   "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
@@ -166,22 +184,7 @@ Content-Type: application/json
 {
   "title": "No due date",
   "description": "dueDate is missing",
-  "status": 0,
   "priority": 0,
-  "projectId": 1
-}
-
-### POST with an invalid status (expect 400)
-POST {{TaskManagementApi_HostAddress}}/api/tasks
-Authorization: Bearer {{managerLogin.response.body.$.token}}
-Content-Type: application/json
-
-{
-  "title": "Bad status",
-  "description": "status 99 does not exist",
-  "status": 99,
-  "priority": 0,
-  "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
 }
 
@@ -193,7 +196,6 @@ Content-Type: application/json
 {
   "title": "",
   "description": "Blank title",
-  "status": 0,
   "priority": 0,
   "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
@@ -209,7 +211,6 @@ Content-Type: application/json
 {
   "title": "No project",
   "description": "projectId is missing",
-  "status": 0,
   "priority": 0,
   "dueDate": "2027-12-01T00:00:00Z"
 }
@@ -222,7 +223,6 @@ Content-Type: application/json
 {
   "title": "Unknown project",
   "description": "projectId 999",
-  "status": 0,
   "priority": 0,
   "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 999
@@ -253,5 +253,5 @@ Authorization: Bearer {{managerLogin.response.body.$.token}}
 ### ---------- TASK-08: search, sorting, paging ----------
 
 ### Combined filters + sort (check the app console for the SQL)
-GET {{TaskManagementApi_HostAddress}}/api/tasks?status=Pending&priority=Medium&projectId=2&search=README&sort=-dueDate&page=1&pageSize=20
+GET {{TaskManagementApi_HostAddress}}/api/tasks?status=New&priority=Medium&projectId=2&search=README&sort=-dueDate&page=1&pageSize=20
 Authorization: Bearer {{managerLogin.response.body.$.token}}
