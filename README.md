@@ -1,6 +1,18 @@
 # Task Management REST API
 
-ASP.NET Core Web API for managing tasks. Data is stored in SQL Server through EF Core. Endpoints are protected with JWT bearer tokens and role-based policies; see [SECURITY.md](SECURITY.md).
+[![tests](https://github.com/CS-beep-dot/TaskManagementApi/actions/workflows/ci.yml/badge.svg)](https://github.com/CS-beep-dot/TaskManagementApi/actions/workflows/ci.yml)
+
+A REST API for managing tasks and projects, built with ASP.NET Core and EF Core on SQL Server. I built it step by step while learning backend development, one feature per task.
+
+**What it does**
+- Create, update, assign and delete tasks, with filtering, search, sorting and paging
+- Login with JWT tokens and roles: only Admins delete projects, only Managers assign tasks, users edit only their own tasks
+- A task moves through clear steps (New → InProgress → Completed, or Blocked and back); wrong moves are rejected with 409
+- Clear error responses (ProblemDetails) and input validation (FluentValidation)
+- Clean architecture: Domain, Application, Infrastructure and API in separate projects
+- Unit and integration tests run on every push (GitHub Actions, with a coverage report)
+
+Security details are in [SECURITY.md](SECURITY.md).
 
 ## Requirements
 - .NET SDK 10
@@ -64,6 +76,7 @@ dotnet ef database update --project TaskManagementApi.Infrastructure --startup-p
 | GET | `/api/tasks/{id}` | any valid token | 200 | 404 unknown ID |
 | POST | `/api/tasks` | any valid token | 201 with `Location` header | 400 invalid body or unknown project |
 | PUT | `/api/tasks/{id}` | `Manager`, `Admin`, or the task's assignee | 200 | 404 unknown ID, 400 invalid body or unknown project |
+| PATCH | `/api/tasks/{id}/status` | `Manager`, `Admin`, or the task's assignee | 200 | 404 unknown ID, 409 move not allowed |
 | PUT | `/api/tasks/{id}/assignee` | `Manager`, `Admin` | 200 | 404 unknown ID, 400 unknown user |
 | DELETE | `/api/tasks/{id}` | `Manager`, `Admin` | 204 | 404 unknown ID |
 | DELETE | `/api/projects/{id}` | `Admin` | 204 (also deletes the project's tasks) | 404 unknown ID |
@@ -75,18 +88,19 @@ Every endpoint except `/api/dev/token` returns **401** without a valid token and
 |---|---|
 | `title` | required, max 150 characters |
 | `description` | required, max 800 characters |
-| `status` | `0` Pending, `1` InProgress, `2` Completed |
+| `status` | read-only in `POST` and `PUT`; new tasks start as `New`. Change it with `PATCH /api/tasks/{id}/status` and `{ "status": "InProgress" }` |
+| `completedAt` | read-only; set automatically when the task becomes `Completed` |
 | `priority` | `0` Low, `1` Medium, `2` High |
 | `dueDate` | required, ISO 8601, must be in the future |
 | `projectId` | required, must be an existing project |
 | `assigneeId` | read-only in `POST` and `PUT`; set it with `PUT /api/tasks/{id}/assignee` |
 
 ### Task list: filters and paging
-`GET /api/tasks?status=Pending&priority=High&projectId=1&search=report&sort=dueDate&page=1&pageSize=20`
+`GET /api/tasks?status=InProgress&priority=High&projectId=1&search=report&sort=dueDate&page=1&pageSize=20`
 
 | Parameter | Default | Notes |
 |---|---|---|
-| `status` | none | `Pending`, `InProgress`, `Completed`; unknown name → 400 |
+| `status` | none | `New`, `InProgress`, `Blocked`, `Completed`; unknown name → 400 |
 | `priority` | none | `Low`, `Medium`, `High`; unknown name → 400 |
 | `projectId` | none | Tasks in that project |
 | `assigneeId` | none | Tasks assigned to that user |
@@ -98,7 +112,7 @@ Every endpoint except `/api/dev/token` returns **401** without a valid token and
 Filters combine with AND. Tasks with the same due date are ordered by `Id`, so pages never repeat or skip a task. A page past the end returns empty `items` with the correct `totalCount`. The response contains `items`, `page`, `pageSize`, `totalCount` and `totalPages`.
 
 ### SQL and performance notes
-One list request runs two queries. EF Core logged this for `?status=Pending&priority=Medium&projectId=2&search=README&sort=-dueDate`:
+One list request runs two queries. EF Core logged this for `?status=New&priority=Medium&projectId=2&search=README&sort=-dueDate`:
 
 ```sql
 SELECT COUNT(*)
@@ -278,3 +292,6 @@ TaskManagementApi/
 ├─ TaskManagementApi.Infrastructure/  AppDbContext, migrations, EfTaskRepository
 └─ TaskManagementApi.Tests/           integration and architecture tests
 ```
+
+## License
+MIT, see [LICENSE](LICENSE).
