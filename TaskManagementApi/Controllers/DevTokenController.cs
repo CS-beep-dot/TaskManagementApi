@@ -1,9 +1,11 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.Text;
+using TaskManagementApi.Configuration;
 
 namespace TaskManagementApi.Controllers
 {
@@ -12,12 +14,12 @@ namespace TaskManagementApi.Controllers
     [AllowAnonymous]
     public class DevTokenController : ControllerBase
     {
-        private readonly IConfiguration _config;
+        private readonly JwtOptions _jwt;
         private readonly IWebHostEnvironment _env;
 
-        public DevTokenController(IConfiguration config, IWebHostEnvironment env)
+        public DevTokenController(IOptions<JwtOptions> jwtOptions, IWebHostEnvironment env)
         {
-            _config = config;
+            _jwt = jwtOptions.Value;
             _env = env;
         }
 
@@ -31,13 +33,13 @@ namespace TaskManagementApi.Controllers
                 return NotFound();
             }
 
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:SigningKey"]!));
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey!));
 
             var descriptor = new SecurityTokenDescriptor
             {
-                Issuer = _config["Jwt:Issuer"],
-                Audience = _config["Jwt:Audience"],
-                Expires = DateTime.UtcNow.AddMinutes(30),
+                Issuer = _jwt.Issuer,
+                Audience = _jwt.Audience,
+                Expires = DateTime.UtcNow.AddMinutes(_jwt.LifetimeMinutes),
                 Subject = new ClaimsIdentity(new[]
                 {
                     new Claim("sub", request.UserId.ToString()),
