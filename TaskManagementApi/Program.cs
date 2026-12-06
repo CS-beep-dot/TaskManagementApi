@@ -11,6 +11,7 @@ using TaskManagementApi.Application.Repositories;
 using TaskManagementApi.Application.Services;
 using TaskManagementApi.Application.Validators;
 using TaskManagementApi.Authorization;
+using TaskManagementApi.Configuration;
 using TaskManagementApi.ErrorHandling;
 using TaskManagementApi.Infrastructure.Persistence;
 using TaskManagementApi.Infrastructure.Repositories;
@@ -23,12 +24,12 @@ namespace TaskManagementApi
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            var issuer = builder.Configuration["Jwt:Issuer"]
-                         ?? throw new InvalidOperationException("Jwt:Issuer is missing.");
-            var audience = builder.Configuration["Jwt:Audience"]
-                           ?? throw new InvalidOperationException("Jwt:Audience is missing.");
-            var signingKey = builder.Configuration["Jwt:SigningKey"]
-                             ?? throw new InvalidOperationException("Jwt:SigningKey is missing.");
+            builder.Services.AddOptions<JwtOptions>()
+                .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 
             builder.Services
                 .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -38,11 +39,11 @@ namespace TaskManagementApi
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,
-                        ValidIssuer = issuer,
+                        ValidIssuer = jwt.Issuer,
                         ValidateAudience = true,
-                        ValidAudience = audience,
+                        ValidAudience = jwt.Audience,
                         ValidateIssuerSigningKey = true,
-                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey!)),
                         ValidateLifetime = true,
                         ClockSkew = TimeSpan.FromSeconds(30),
                         NameClaimType = "sub",
