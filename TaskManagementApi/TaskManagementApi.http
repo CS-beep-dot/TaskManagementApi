@@ -255,3 +255,28 @@ Authorization: Bearer {{managerLogin.response.body.$.token}}
 ### Combined filters + sort (check the app console for the SQL)
 GET {{TaskManagementApi_HostAddress}}/api/tasks?status=New&priority=Medium&projectId=2&search=README&sort=-dueDate&page=1&pageSize=20
 Authorization: Bearer {{managerLogin.response.body.$.token}}
+
+
+
+### response has a NEW generated X-Correlation-Id (a GUID)
+GET {{TaskManagementApi_HostAddress}}/api/tasks
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+
+### response returns the same: my-test-123
+GET {{TaskManagementApi_HostAddress}}/api/tasks
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+X-Correlation-Id: my-test-123
+
+### look for "my-create-1" in the app console logs
+POST {{TaskManagementApi_HostAddress}}/api/tasks
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+Content-Type: application/json
+X-Correlation-Id: my-create-1
+
+{
+  "title": "Correlation test",
+  "description": "Check logs",
+  "priority": 1,
+  "dueDate": "2027-12-01T00:00:00Z",
+  "projectId": 1
+}
