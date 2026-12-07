@@ -15,6 +15,7 @@ using TaskManagementApi.Configuration;
 using TaskManagementApi.ErrorHandling;
 using TaskManagementApi.Infrastructure.Persistence;
 using TaskManagementApi.Infrastructure.Repositories;
+using TaskManagementApi.Middlewares;
 
 namespace TaskManagementApi
 {
@@ -101,6 +102,8 @@ namespace TaskManagementApi
             {
                 app.MapOpenApi();
             }
+
+            app.UseMiddleware<CorrelationIdMiddleware>();
 
             app.UseExceptionHandler();
 
