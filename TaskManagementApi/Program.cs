@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -64,6 +65,13 @@ namespace TaskManagementApi
                 options.AddPolicy("CanUpdateTasks", p => p.Requirements.Add(new CanUpdateTaskRequirement()));
             });
 
+            // database connection check so it fails at start if something went wrong
+
+            builder.Services.AddOptions<DatabaseOptions>()
+                .Bind(builder.Configuration.GetSection(DatabaseOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
             // Add services to the container.
 
             builder.Services.AddControllers();
@@ -86,9 +94,11 @@ namespace TaskManagementApi
             builder.Services.AddScoped<IProjectService, ProjectService>();
             builder.Services.AddScoped<IProjectRepository, EfProjectRepository>();
 
-            builder.Services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(builder.Configuration.GetConnectionString("AppDbConnection")));
-
+            builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+            {
+                var db = serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+                options.UseSqlServer(db.AppDbConnection);
+            });
 
             //global handler
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
