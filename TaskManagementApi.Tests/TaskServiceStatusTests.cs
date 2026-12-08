@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using TaskManagementApi.Application.Exceptions;
 using TaskManagementApi.Application.Repositories;
@@ -16,7 +17,7 @@ namespace TaskManagementApi.Tests
 
         public TaskServiceStatusTests()
         {
-            _service = new TaskService(_repo, _time);
+            _service = new TaskService(_repo, _time, NullLogger<TaskService>.Instance);
         }
 
         [Fact]

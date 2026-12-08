@@ -2,6 +2,7 @@
 using TaskManagementApi.Application.Exceptions;
 using TaskManagementApi.Domain.Entities;
 using TaskManagementApi.Application.Repositories;
+using Microsoft.Extensions.Logging;
 
 namespace TaskManagementApi.Application.Services
 {
@@ -12,10 +13,13 @@ namespace TaskManagementApi.Application.Services
 
         private TimeProvider _timeProvider;
 
-        public TaskService(ITaskRepository repo, TimeProvider timeProvider)
+        private readonly ILogger<TaskService> _logger;
+
+        public TaskService(ITaskRepository repo, TimeProvider timeProvider, ILogger<TaskService> logger)
         {
             _repo = repo;
             _timeProvider = timeProvider;
+            _logger = logger;
         }
 
         //Helper for 
@@ -96,6 +100,9 @@ namespace TaskManagementApi.Application.Services
             _repo.Add(task);
             await _repo.SaveChangesAsync();
 
+            _logger.LogInformation("Task {TaskId} created in project {ProjectId} with priority {Priority}",
+                task.Id, task.ProjectId, task.Priority);
+
             return ToResponse(task);
         }
 
@@ -134,14 +141,22 @@ namespace TaskManagementApi.Application.Services
             var task = await _repo.GetByIdForUpdateAsync(taskId);
 
             if (task == null)
+            {
+                _logger.LogWarning("Status change failed: task {TaskId} not found", taskId);
                 return null;
+            }
 
             if (!task.CanTransitionTo(newStatus))
                 throw new InvalidStatusException($"cannot change {task.Status} to {newStatus}");
 
+            var oldStatus = task.Status;
             task.ChangeStatus(newStatus, _timeProvider.GetUtcNow());
 
             await _repo.SaveChangesAsync();
+
+            _logger.LogInformation("Task {TaskId} status changed from {OldStatus} to {NewStatus}",
+                task.Id, oldStatus, newStatus);
+
             return ToResponse(task);
         }
 
