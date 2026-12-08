@@ -6,7 +6,7 @@ namespace TaskManagementApi.Configuration
     {
         public const string SectionName = "ConnectionStrings";
 
-        [Required(ErrorMessage = "ConnectionString: AppDbConnection is missing")]
+        [Required(ErrorMessage = "ConnectionStrings:AppDbConnection is missing")]
         public string AppDbConnection { get; init; } = "";
     }
 }
