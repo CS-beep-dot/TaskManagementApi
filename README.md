@@ -203,8 +203,29 @@ flowchart LR
 | Service, repository and `AppDbContext` are scoped | A `DbContext` is not thread-safe and should live for one request; everything using it shares that lifetime. |
 | Public API kept unchanged by the layer split | Routes, status codes and JSON shapes stayed the same, and the integration tests written before the split still pass. |
 
+## Logging and configuration
+- **Typed settings checked at startup.** `JwtOptions` and `DatabaseOptions` (in `Configuration/`) use `ValidateOnStart()`. If a required value is missing, the app stops with a clear error such as `Jwt:SigningKey is missing`.
+- **Correlation ID.** Each response has an `X-Correlation-Id` header. If the request sends one (up to 64 characters), the API reuses it. If not, the API creates a GUID. Every log line written during the request includes the ID.
+- **Structured logs.** `TaskService` logs task creation and status changes with `TaskId`, `ProjectId`, `Priority`, `OldStatus` and `NewStatus` as separate fields. The console writes JSON with scopes, so each line also has `TraceId`, `SpanId`, `RequestId` and `RequestPath`.
+- **No secrets in logs.** Log lines hold only IDs and status values. They never include tokens, signing keys, connection strings or user data.
+
+Example log line for `PATCH /api/tasks/2/status` (shortened):
+```json
+{
+  "LogLevel": "Information",
+  "Category": "TaskManagementApi.Application.Services.TaskService",
+  "Message": "Task 2 status changed from New to InProgress",
+  "State": { "TaskId": 2, "OldStatus": "New", "NewStatus": "InProgress" },
+  "Scopes": [
+    { "TraceId": "62c7d5739a8746f583efb6783f916610", "SpanId": "23129f04ba39d9d8" },
+    { "RequestId": "0HNQLS4MVI4UE:00000002", "RequestPath": "/api/tasks/2/status" },
+    { "CorrelationId": "fdd2b663-07a2-4f9e-96a7-c75683f2ec4f" }
+  ]
+}
+```
+
 ## Tests
-xUnit integration and architecture tests are in `TaskManagementApi.Tests`. Run `dotnet test` or use Test Explorer. They use SQL Server LocalDB, so they run on Windows only, and they do not need your User Secrets: `ApiFactory` sets its own issuer, audience and signing key.
+xUnit unit, integration and architecture tests are in `TaskManagementApi.Tests`. Run `dotnet test` or use Test Explorer. They use SQL Server LocalDB, so they run on Windows only, and they do not need your User Secrets: `ApiFactory` sets its own issuer, audience and signing key.
 
 ### How the integration tests work
 `ApiFactory` extends `WebApplicationFactory<Program>` and runs the real API in memory, through routing, validation, controllers, services, the repository and EF Core.
@@ -215,17 +236,24 @@ xUnit integration and architecture tests are in `TaskManagementApi.Tests`. Run `
 - **Shared per class.** `TaskApiTests` uses `IClassFixture<ApiFactory>`, so its tests share one database. Each test checks only data it created, so order does not matter.
 
 ### Test files
-| File | Purpose |
-|---|---|
-| `ApiFactory.cs` | Starts the API with a temporary test database and removes it afterwards |
-| `TestTokens.cs` | Creates signed test tokens; optional parameters make expired, forged or wrong-issuer/audience tokens |
-| `TaskApiTests.cs` | HTTP integration tests for `/api/tasks` |
-| `ErrorResponseTests.cs` | 400, 404 and 500 responses have the ProblemDetails shape; a production 500 leaks no details |
-| `TokenValidationTests.cs` | Bad tokens are rejected with 401 |
-| `ProjectAuthTests.cs` | Only Admin can delete projects |
-| `TaskAssignAuthTests.cs` | Only Manager and Admin can assign tasks |
-| `TaskUpdateAuthTests.cs` | Per-user task update rule |
-| `ArchitectureTests.cs` | Dependency rules between layers |
+Each folder has its own namespace, for example `TaskManagementApi.Tests.Security`.
+
+| Folder | File | Purpose |
+|---|---|---|
+| `Common/` | `ApiFactory.cs` | Starts the API with a temporary test database and removes it afterwards |
+| | `TestTokens.cs` | Creates signed test tokens; optional parameters make expired, forged or wrong-issuer/audience tokens |
+| | `TestHelpers.cs` | Shared HTTP helpers for creating tasks and changing their status |
+| `Unit/` | `TaskItemStatusTest.cs` | Allowed status transitions on the entity |
+| | `TaskServiceStatusTests.cs` | `TaskService` status changes with a fake repository and clock |
+| `Integration/` | `TaskApiTests.cs` | HTTP integration tests for `/api/tasks` |
+| | `ErrorResponseTests.cs` | 400, 404 and 500 responses have the ProblemDetails shape; a production 500 leaks no details |
+| `Security/` | `TokenValidationTests.cs` | Bad tokens are rejected with 401 |
+| | `ProjectAuthTests.cs` | Only Admin can delete projects |
+| | `TaskAssignAuthTests.cs` | Only Manager and Admin can assign tasks |
+| | `TaskUpdateAuthTests.cs` | Per-user task update rule |
+| `Diagnostics/` | `CorrelationIdTests.cs` | `X-Correlation-Id` is created when missing and reused when sent |
+| | `StartupValidationTests.cs` | Startup fails clearly for an empty connection string or a short signing key |
+| `Architecture/` | `ArchitectureTests.cs` | Dependency rules between layers |
 
 ### Integration tests (`TaskApiTests`)
 | Test | Checks |
@@ -286,11 +314,11 @@ TaskManagementApi/
 ├─ README.md
 ├─ SECURITY.md                        authentication, authorization and secrets
 ├─ sql-examples.sql
-├─ TaskManagementApi/                 API: controllers, Authorization/, ErrorHandling/, Program.cs, .http, appsettings
+├─ TaskManagementApi/                 API: controllers, Authorization/, Configuration/, ErrorHandling/, Middlewares/, Program.cs, .http, appsettings
 ├─ TaskManagementApi.Application/     DTOs, services, validators, ITaskRepository, exceptions
 ├─ TaskManagementApi.Domain/          entities and enums
 ├─ TaskManagementApi.Infrastructure/  AppDbContext, migrations, EfTaskRepository
-└─ TaskManagementApi.Tests/           integration and architecture tests
+└─ TaskManagementApi.Tests/           Common/, Unit/, Integration/, Security/, Diagnostics/, Architecture/
 ```
 
 ## License

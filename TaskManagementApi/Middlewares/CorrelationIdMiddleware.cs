@@ -18,7 +18,7 @@ namespace TaskManagementApi.Middlewares
 
             context.Response.Headers[CorrelationIdHeaderName] = correlationId;
 
-            using (logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId }))
+            using (logger.BeginScope("CorrelationId:{CorrelationId}", correlationId))
             {
                 await _next(context);
             }
