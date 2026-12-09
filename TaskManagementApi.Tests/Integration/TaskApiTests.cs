@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using TaskManagementApi.Application.DTOs;
 using TaskManagementApi.Domain.Entities;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Integration
 {
     public class TaskApiTests : IClassFixture<ApiFactory>
     {

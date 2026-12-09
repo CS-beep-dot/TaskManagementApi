@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Diagnostics
 {
     public class CorrelationIdTests : IClassFixture<ApiFactory>
     {

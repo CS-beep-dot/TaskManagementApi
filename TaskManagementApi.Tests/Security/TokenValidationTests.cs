@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 
-namespace TaskManagementApi.Tests;
+namespace TaskManagementApi.Tests.Security;
 
 public class TokenValidationTests : IClassFixture<ApiFactory>
 {

@@ -10,9 +10,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TaskManagementApi.Application.DTOs;
 using TaskManagementApi.Application.Services;
 using TaskManagementApi.Domain.Entities;
-using static TaskManagementApi.Tests.TestHelpers;
+using static TaskManagementApi.Tests.Common.TestHelpers;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Integration
 {
     public class ErrorResponseTests : IClassFixture<ApiFactory>
     {

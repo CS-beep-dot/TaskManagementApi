@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.Security.Claims;
 using System.Text;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Common
 {
     public static class TestTokens
     {

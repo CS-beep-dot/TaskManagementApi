@@ -1,6 +1,6 @@
 ﻿using TaskManagementApi.Domain.Entities;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Unit
 {
     public class TaskItemStatusTest
     {
