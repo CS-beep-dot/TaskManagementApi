@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TaskManagementApi.Domain.Entities;
 using TaskManagementApi.Infrastructure.Persistence;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Security
 {
     public class ProjectAuthTests : IClassFixture<ApiFactory>
     {

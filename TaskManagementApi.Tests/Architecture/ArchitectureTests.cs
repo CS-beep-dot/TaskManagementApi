@@ -2,7 +2,7 @@ using System.Reflection;
 using TaskManagementApi.Application.Services;
 using TaskManagementApi.Domain.Entities;
 
-namespace TaskManagementApi.Tests;
+namespace TaskManagementApi.Tests.Architecture;
 
 public class ArchitectureTests
 {

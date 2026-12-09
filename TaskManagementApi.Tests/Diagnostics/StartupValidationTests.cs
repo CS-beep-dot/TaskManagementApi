@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Options;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Diagnostics
 {
     public class StartupValidationTests
     {

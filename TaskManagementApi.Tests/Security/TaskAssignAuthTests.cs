@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using TaskManagementApi.Application.DTOs;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Security
 {
     public class TaskAssignAuthTests : IClassFixture<ApiFactory>
     {

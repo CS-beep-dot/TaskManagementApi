@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using TaskManagementApi.Application.DTOs;
 using TaskManagementApi.Domain.Entities;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Common
 {
     // Shared HTTP steps for task tests. Every method takes the client,
     // so it works with the normal app and with a customised one (e.g. FakeTimeProvider).

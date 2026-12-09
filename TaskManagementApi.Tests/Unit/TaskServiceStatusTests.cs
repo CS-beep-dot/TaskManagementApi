@@ -5,7 +5,7 @@ using TaskManagementApi.Application.Repositories;
 using TaskManagementApi.Application.Services;
 using TaskManagementApi.Domain.Entities;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Unit
 {
     public class TaskServiceStatusTests
     {
