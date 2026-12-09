@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using TaskManagementApi.Infrastructure.Persistence;
 
-namespace TaskManagementApi.Tests
+namespace TaskManagementApi.Tests.Common
 {
     public class ApiFactory : WebApplicationFactory<Program>
     {
