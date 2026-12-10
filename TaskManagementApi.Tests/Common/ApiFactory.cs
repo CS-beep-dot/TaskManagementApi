@@ -21,6 +21,8 @@ namespace TaskManagementApi.Tests.Common
             builder.UseSetting("Jwt:Issuer", "TestIssuer");
             builder.UseSetting("Jwt:Audience", "TestAudience");
             builder.UseSetting("Jwt:SigningKey", "test-only-signing-key-at-least-32-characters!!");
+            builder.UseSetting("Notification:BaseUrl", "http://localhost/mock/");
+            builder.UseSetting("Notification:TimeoutSeconds", "5");
 
             builder.ConfigureServices(services =>
             {

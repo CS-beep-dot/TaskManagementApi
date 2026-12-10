@@ -72,6 +72,11 @@ namespace TaskManagementApi
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
+            builder.Services.AddOptions<NotificationOptions>()
+                .Bind(builder.Configuration.GetSection(NotificationOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
             // Add services to the container.
 
             builder.Services.AddControllers();
