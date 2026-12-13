@@ -8,12 +8,14 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Text.Json.Serialization;
 using TaskManagementApi.Application.DTOs;
+using TaskManagementApi.Application.Notifications;
 using TaskManagementApi.Application.Repositories;
 using TaskManagementApi.Application.Services;
 using TaskManagementApi.Application.Validators;
 using TaskManagementApi.Authorization;
 using TaskManagementApi.Configuration;
 using TaskManagementApi.ErrorHandling;
+using TaskManagementApi.Infrastructure.Notification;
 using TaskManagementApi.Infrastructure.Persistence;
 using TaskManagementApi.Infrastructure.Repositories;
 using TaskManagementApi.Middlewares;
@@ -76,6 +78,14 @@ namespace TaskManagementApi
                 .Bind(builder.Configuration.GetSection(NotificationOptions.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
+
+            builder.Services.AddHttpClient<INotificationService, HttpNotificationService>((sp, client) =>
+            {
+                var options = sp.GetRequiredService<IOptions<NotificationOptions>>().Value;
+
+                client.BaseAddress = new Uri(options.BaseUrl!);
+                client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            });
 
             // Add services to the container.
 
