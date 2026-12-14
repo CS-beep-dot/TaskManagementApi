@@ -3,17 +3,22 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Polly;
+using System.Net;             
 using System.Text;
 using System.Text.Json.Serialization;
 using TaskManagementApi.Application.DTOs;
+using TaskManagementApi.Application.Notifications;
 using TaskManagementApi.Application.Repositories;
 using TaskManagementApi.Application.Services;
 using TaskManagementApi.Application.Validators;
 using TaskManagementApi.Authorization;
 using TaskManagementApi.Configuration;
 using TaskManagementApi.ErrorHandling;
+using TaskManagementApi.Infrastructure.Notification;
 using TaskManagementApi.Infrastructure.Persistence;
 using TaskManagementApi.Infrastructure.Repositories;
 using TaskManagementApi.Middlewares;
@@ -76,6 +81,27 @@ namespace TaskManagementApi
                 .Bind(builder.Configuration.GetSection(NotificationOptions.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
+
+            builder.Services.AddHttpClient<INotificationService, HttpNotificationService>((sp, client) =>
+            {
+                var options = sp.GetRequiredService<IOptions<NotificationOptions>>().Value;
+
+                client.BaseAddress = new Uri(options.BaseUrl!);
+                client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            })
+            .AddResilienceHandler("notifications", pipeline =>
+            {
+                pipeline.AddRetry(new HttpRetryStrategyOptions
+                {
+                    ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
+                        .HandleResult(response => response.StatusCode == HttpStatusCode.TooManyRequests),
+                    MaxRetryAttempts = 2,
+                    Delay = TimeSpan.FromSeconds(1),
+                    MaxDelay = TimeSpan.FromSeconds(2),
+                    BackoffType = DelayBackoffType.Exponential,
+                    UseJitter = true
+                });
+            });
 
             // Add services to the container.
 

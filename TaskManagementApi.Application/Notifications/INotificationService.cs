@@ -6,6 +6,6 @@ namespace TaskManagementApi.Application.Notifications
 {
     public interface INotificationService
     {
-        public Task<NotificationResult> SendNotificationAsync(NotificationMessage message);
+        public Task<NotificationResult> SendNotificationAsync(NotificationMessage message, CancellationToken cancellationToken);
     }
 }
