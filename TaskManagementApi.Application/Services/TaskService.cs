@@ -3,6 +3,7 @@ using TaskManagementApi.Application.Exceptions;
 using TaskManagementApi.Domain.Entities;
 using TaskManagementApi.Application.Repositories;
 using Microsoft.Extensions.Logging;
+using TaskManagementApi.Application.Notifications;
 
 namespace TaskManagementApi.Application.Services
 {
@@ -14,12 +15,18 @@ namespace TaskManagementApi.Application.Services
         private TimeProvider _timeProvider;
 
         private readonly ILogger<TaskService> _logger;
+        private readonly INotificationService _notification;
 
-        public TaskService(ITaskRepository repo, TimeProvider timeProvider, ILogger<TaskService> logger)
+        public TaskService(
+            ITaskRepository repo,
+            TimeProvider timeProvider,
+            ILogger<TaskService> logger,
+            INotificationService notification)
         {
             _repo = repo;
             _timeProvider = timeProvider;
             _logger = logger;
+            _notification = notification;
         }
 
         //Helper for 
@@ -100,6 +107,15 @@ namespace TaskManagementApi.Application.Services
             _repo.Add(task);
             await _repo.SaveChangesAsync();
 
+            var message = new NotificationMessage(
+                TaskId: task.Id,
+                TaskTitle: task.Title,
+                OldStatus: null,
+                NewStatus: task.Status,
+                EventType: NotificationEventType.TaskCreated);
+
+            await NotifyAsync(message);
+
             _logger.LogInformation("Task {TaskId} created in project {ProjectId} with priority {Priority}",
                 task.Id, task.ProjectId, task.Priority);
 
@@ -154,6 +170,15 @@ namespace TaskManagementApi.Application.Services
 
             await _repo.SaveChangesAsync();
 
+            var message = new NotificationMessage(
+                TaskId: task.Id,
+                TaskTitle: task.Title,
+                OldStatus: oldStatus,
+                NewStatus: newStatus,
+                EventType: NotificationEventType.TaskStatusChanged);
+
+            await NotifyAsync(message);
+
             _logger.LogInformation("Task {TaskId} status changed from {OldStatus} to {NewStatus}",
                 task.Id, oldStatus, newStatus);
 
@@ -173,5 +198,16 @@ namespace TaskManagementApi.Application.Services
             ProjectId = task.ProjectId,
             AssigneeId = task.AssigneeId
         };
+
+        private async Task NotifyAsync(NotificationMessage message)
+        {
+            var result = await _notification.SendNotificationAsync(message, CancellationToken.None);
+
+            if (!result.IsSuccess)
+            {
+                _logger.LogWarning("Notification {EventType} for task {TaskId} failed: {Outcome} {Error}",
+                    message.EventType, message.TaskId, result.Outcome, result.ErrorMessage);
+            }
+        }
     }
 }

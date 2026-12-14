@@ -15,9 +15,11 @@ namespace TaskManagementApi.Tests.Unit
         private readonly FakeTimeProvider _time = new(FixedNow);
         private readonly TaskService _service;
 
+        private readonly FakeNotificationService _notificationService = new();
+
         public TaskServiceStatusTests()
         {
-            _service = new TaskService(_repo, _time, NullLogger<TaskService>.Instance);
+            _service = new TaskService(_repo, _time, NullLogger<TaskService>.Instance, _notificationService);
         }
 
         [Fact]
