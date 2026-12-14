@@ -34,7 +34,7 @@ namespace TaskManagementApi.Infrastructure.Notification
                     return new NotificationResult(NotificationOutcome.Sent);
                 }
 
-                _logger.LogWarning("Provider error for task {taskId}", message.TaskId);
+                _logger.LogWarning("Provider error for task {TaskId}", message.TaskId);
 
                 return new NotificationResult(
                     NotificationOutcome.ProviderError,

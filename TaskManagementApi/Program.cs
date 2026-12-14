@@ -3,8 +3,11 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Polly;
+using System.Net;             
 using System.Text;
 using System.Text.Json.Serialization;
 using TaskManagementApi.Application.DTOs;
@@ -85,6 +88,19 @@ namespace TaskManagementApi
 
                 client.BaseAddress = new Uri(options.BaseUrl!);
                 client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            })
+            .AddResilienceHandler("notifications", pipeline =>
+            {
+                pipeline.AddRetry(new HttpRetryStrategyOptions
+                {
+                    ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
+                        .HandleResult(response => response.StatusCode == HttpStatusCode.TooManyRequests),
+                    MaxRetryAttempts = 2,
+                    Delay = TimeSpan.FromSeconds(1),
+                    MaxDelay = TimeSpan.FromSeconds(2),
+                    BackoffType = DelayBackoffType.Exponential,
+                    UseJitter = true
+                });
             });
 
             // Add services to the container.
