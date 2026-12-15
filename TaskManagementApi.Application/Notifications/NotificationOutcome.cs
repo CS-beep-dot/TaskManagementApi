@@ -5,6 +5,7 @@
         Sent,
         RateLimited,
         ProviderError,
-        TimedOut
+        TimedOut,
+        Cancelled
     }
 }

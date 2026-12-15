@@ -34,8 +34,6 @@ namespace TaskManagementApi.Infrastructure.Notification
                     return new NotificationResult(NotificationOutcome.Sent);
                 }
 
-                _logger.LogWarning("Provider error for task {TaskId}", message.TaskId);
-
                 return new NotificationResult(
                     NotificationOutcome.ProviderError,
                      $"Provider returned {(int)response.StatusCode}"
@@ -45,11 +43,16 @@ namespace TaskManagementApi.Infrastructure.Notification
             {
                 _logger.LogWarning(ex, "Notification {EventType} for task {TaskId} timed out",
                     message.EventType, message.TaskId);
-                return new NotificationResult(NotificationOutcome.TimedOut, "Notification timed out for task ");
+                return new NotificationResult(NotificationOutcome.TimedOut, "Notification timed out");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogInformation("Notification {EventType} for task {TaskId} was cancelled", message.EventType, message.TaskId);
+                return new NotificationResult(NotificationOutcome.Cancelled, "Notification cancelled");
             }
             catch (HttpRequestException ex)
             {
-                _logger.LogWarning(ex, "Notification service had provider error for task {TaskId}", message.TaskId);
+                _logger.LogWarning(ex, "Notification for task {TaskId} did not reach the provider", message.TaskId);
                 return new NotificationResult(NotificationOutcome.ProviderError, "Notification Provider error");
             }
         }
