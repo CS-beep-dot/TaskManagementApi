@@ -26,7 +26,7 @@ namespace TaskManagementApi.Infrastructure.Notification
                 if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 {
                     _logger.LogWarning("Too Many requests for task {TaskId} was sent", message.TaskId);
-                    return new NotificationResult(NotificationOutcome.RateLimited);
+                    return new NotificationResult(NotificationOutcome.RateLimited, "Provider returned 429 after retries");
                 }
 
                 if (response.IsSuccessStatusCode)
