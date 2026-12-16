@@ -203,11 +203,20 @@ namespace TaskManagementApi.Application.Services
         {
             var result = await _notification.SendNotificationAsync(message, CancellationToken.None);
 
-            if (!result.IsSuccess)
+            if (result.IsSuccess)
             {
-                _logger.LogWarning("Notification {EventType} for task {TaskId} failed: {Outcome} {Error}",
-                    message.EventType, message.TaskId, result.Outcome, result.ErrorMessage);
+                return;
             }
+
+            if (result.Outcome == NotificationOutcome.Cancelled)
+            {
+                _logger.LogInformation("Notification {EventType} for task {TaskId} was cancelled",
+                    message.EventType, message.TaskId);
+                return;
+            }
+
+            _logger.LogWarning("Notification {EventType} for task {TaskId} failed: {Outcome} {Error}",
+                message.EventType, message.TaskId, result.Outcome, result.ErrorMessage);
         }
     }
 }

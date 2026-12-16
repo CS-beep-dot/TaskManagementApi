@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using TaskManagementApi.Application.Notifications;
 using TaskManagementApi.Configuration;
 
@@ -12,15 +13,15 @@ namespace TaskManagementApi.Controllers
     {
 
         private readonly IWebHostEnvironment _env;
-        private readonly ILogger _logger;
+        private readonly ILogger<MockNotificationController> _logger;
         private readonly NotificationOptions _notificationOptions;
 
 
-        public MockNotificationController(IWebHostEnvironment env, ILogger logger, NotificationOptions notificationOptions)
+        public MockNotificationController(IWebHostEnvironment env, ILogger<MockNotificationController> logger, IOptions<NotificationOptions> notificationOptions)
         {
             _env = env;
-            _logger = logger; 
-            _notificationOptions = notificationOptions;
+            _logger = logger;
+            _notificationOptions = notificationOptions.Value;
         }
 
         [HttpPost]

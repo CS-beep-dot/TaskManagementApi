@@ -280,3 +280,32 @@ X-Correlation-Id: my-create-1
   "dueDate": "2027-12-01T00:00:00Z",
   "projectId": 1
 }
+
+
+### Notification: success
+POST {{TaskManagementApi_HostAddress}}/api/tasks
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "title": "Notify ok", "description": "normal", "priority": 1, "dueDate": "2027-12-01T00:00:00Z", "projectId": 1 }
+
+### Notification: 429 (expect 3 mock calls, then RateLimited)
+POST {{TaskManagementApi_HostAddress}}/api/tasks
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "title": "mock-429 test", "description": "rate limit", "priority": 1, "dueDate": "2027-12-01T00:00:00Z", "projectId": 1 }
+
+### Notification: 500 (expect 1 mock call, then ProviderError)
+POST {{TaskManagementApi_HostAddress}}/api/tasks
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "title": "mock-500 test", "description": "provider error", "priority": 1, "dueDate": "2027-12-01T00:00:00Z", "projectId": 1 }
+
+### Notification: slow (expect about 5 s wait, then TimedOut)
+POST {{TaskManagementApi_HostAddress}}/api/tasks
+Authorization: Bearer {{managerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "title": "mock-slow test", "description": "timeout", "priority": 1, "dueDate": "2027-12-01T00:00:00Z", "projectId": 1 }
