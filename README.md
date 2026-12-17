@@ -225,7 +225,7 @@ Example log line for `PATCH /api/tasks/2/status` (shortened):
 ```
 
 ## Tests
-xUnit unit, integration and architecture tests are in `TaskManagementApi.Tests`. Run `dotnet test` or use Test Explorer. They use SQL Server LocalDB, so they run on Windows only, and they do not need your User Secrets: `ApiFactory` sets its own issuer, audience and signing key.
+xUnit unit, integration and architecture tests are in `TaskManagementApi.Tests`. Run `dotnet test TaskManagementApi.slnx` or use Test Explorer. They use SQL Server LocalDB, so they run on Windows only, and they do not need your User Secrets: `ApiFactory` sets its own issuer, audience and signing key.
 
 ### How the integration tests work
 `ApiFactory` extends `WebApplicationFactory<Program>` and runs the real API in memory, through routing, validation, controllers, services, the repository and EF Core.
