@@ -1,0 +1,26 @@
+services:
+  taskmanagementapi:
+    image: ${DOCKER_REGISTRY-}taskmanagementapi
+    build:
+      context: .
+      dockerfile: TaskManagementApi/Dockerfile
+    environment:
+      - ConnectionStrings__AppDbConnection=Server=sqlserver,1433;Database=TaskManagementDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+      - Jwt__SigningKey=${JWT_SIGNING_KEY}
+      - Notification__BaseUrl=http://localhost:8080/mock/
+      - Notification__TimeoutSeconds=5
+    depends_on:
+      - sqlserver
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=${SA_PASSWORD}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+
+volumes:
+  sqldata:
