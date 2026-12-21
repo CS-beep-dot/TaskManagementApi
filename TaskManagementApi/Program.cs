@@ -107,6 +107,8 @@ namespace TaskManagementApi
 
             builder.Services.AddControllers();
 
+            builder.Services.AddHealthChecks();
+
             //    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
             //validator registrations
@@ -152,6 +154,8 @@ namespace TaskManagementApi
 
             app.UseAuthentication();
             app.UseAuthorization();
+
+            app.MapHealthChecks("/health").AllowAnonymous();
 
             app.MapControllers();
 
