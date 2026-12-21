@@ -68,6 +68,35 @@ dotnet ef database update --project TaskManagementApi.Infrastructure --startup-p
 
 > **Upgrading from an older version?** The migrations were recreated when the solution was split into layers, so an existing `TaskManagementDb` must be dropped and recreated.
 
+## Run with Docker
+Requires Docker Desktop.
+
+1. Create your local settings file and fill in both values:
+   ```powershell
+   copy .env.example .env
+   ```
+   `SA_PASSWORD` needs 8+ characters with upper, lower, digit and symbol (no `;`, `=` or `$`). `JWT_SIGNING_KEY` needs 32+ characters.
+2. Start the API and SQL Server:
+   ```powershell
+   docker compose up -d --build
+   ```
+3. Apply migrations (once, and after new migrations):
+   ```powershell
+   $pw = (Get-Content .env | Select-String '^SA_PASSWORD=').Line.Split('=', 2)[1]
+   dotnet ef database update --project TaskManagementApi.Infrastructure --startup-project TaskManagementApi --connection "Server=localhost,1433;Database=TaskManagementDb;User Id=sa;Password=$pw;TrustServerCertificate=True"
+   ```
+4. Check: `http://localhost:8080/health` returns `Healthy`. The API runs on `http://localhost:8080` (HTTP only).
+
+Stop with `docker compose down`. Add `-v` to also delete the database.
+
+In Visual Studio, select the **Docker Compose** profile and press Run instead of step 2. It uses its own containers and volume, so apply the migrations there too.
+
+| Problem | Fix |
+|---|---|
+| `Cannot open database "TaskManagementDb"` | Run step 3 |
+| SQL Server container stops right away | `SA_PASSWORD` is too weak |
+| Port 1433 or 8080 already in use | Stop the other SQL Server or app using it |
+
 ## Endpoints
 | Method | Route | Who can call it | Success | Failure |
 |---|---|---|---|---|

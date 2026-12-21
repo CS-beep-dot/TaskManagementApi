@@ -2,7 +2,11 @@
   "profiles": {
     "Docker Compose": {
       "commandName": "DockerCompose",
-      "commandVersion": "1.0"
+      "commandVersion": "1.0",
+      "serviceActions": {
+        "taskmanagementapi": "StartDebugging",
+        "sqlserver": "StartWithoutDebugging"
+      }
     }
   }
 }

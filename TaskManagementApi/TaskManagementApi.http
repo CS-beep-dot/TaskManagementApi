@@ -1,5 +1,5 @@
-@TaskManagementApi_HostAddress = https://localhost:7267
-
+@TaskManagementApi_HostAddress = http://localhost:8080
+### local run without docker on 7267  https://localhost:7267. and docker with docker http://localhost:8080
 # Seeded data (see AppDbContext.OnModelCreating):
 #   Projects: 1 = Website, 2 = Mobile App
 #   Users:    1 = Nino,    2 = Giorgi
@@ -309,3 +309,10 @@ Authorization: Bearer {{managerLogin.response.body.$.token}}
 Content-Type: application/json
 
 { "title": "mock-slow test", "description": "timeout", "priority": 1, "dueDate": "2027-12-01T00:00:00Z", "projectId": 1 }
+
+
+### health check
+GET {{TaskManagementApi_HostAddress}}/health
+Accept: application/json
+
+
