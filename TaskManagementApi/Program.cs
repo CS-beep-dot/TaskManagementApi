@@ -14,6 +14,7 @@ using TaskManagementApi.Application.DTOs;
 using TaskManagementApi.Application.Notifications;
 using TaskManagementApi.Application.Repositories;
 using TaskManagementApi.Application.Services;
+using TaskManagementApi.Application.TaskDetails;
 using TaskManagementApi.Application.Validators;
 using TaskManagementApi.Authorization;
 using TaskManagementApi.Configuration;
@@ -21,6 +22,7 @@ using TaskManagementApi.ErrorHandling;
 using TaskManagementApi.Infrastructure.Notification;
 using TaskManagementApi.Infrastructure.Persistence;
 using TaskManagementApi.Infrastructure.Repositories;
+using TaskManagementApi.Infrastructure.TaskDetails;
 using TaskManagementApi.Middlewares;
 
 namespace TaskManagementApi
@@ -126,6 +128,13 @@ namespace TaskManagementApi
 
             builder.Services.AddScoped<IProjectService, ProjectService>();
             builder.Services.AddScoped<IProjectRepository, EfProjectRepository>();
+
+            //task details: three fake external services and the aggregator
+            builder.Services.AddSingleton<ICommentService, FakeCommentService>();
+            builder.Services.AddSingleton<ITimeTrackingService, FakeTimeTrackingService>();
+            builder.Services.AddSingleton<IUserDirectoryService, FakeUserDirectoryService>();
+            builder.Services.AddSingleton(new ExternalCallLimiter(maxConcurrentCalls: 10));
+            builder.Services.AddScoped<ITaskDetailsService, TaskDetailsService>();
 
             builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
             {

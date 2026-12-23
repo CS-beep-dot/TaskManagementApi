@@ -103,6 +103,7 @@ In Visual Studio, select the **Docker Compose** profile and press Run instead of
 | POST | `/api/dev/token` | anyone, Development only | 200 with `{ token }` | 404 outside Development |
 | GET | `/api/tasks` | any valid token | 200 | 400 invalid filter |
 | GET | `/api/tasks/{id}` | any valid token | 200 | 404 unknown ID |
+| GET | `/api/tasks/{id}/details` | any valid token | 200 | 404 unknown ID |
 | POST | `/api/tasks` | any valid token | 201 with `Location` header | 400 invalid body or unknown project |
 | PUT | `/api/tasks/{id}` | `Manager`, `Admin`, or the task's assignee | 200 | 404 unknown ID, 400 invalid body or unknown project |
 | PATCH | `/api/tasks/{id}/status` | `Manager`, `Admin`, or the task's assignee | 200 | 404 unknown ID, 409 move not allowed |
@@ -253,6 +254,26 @@ Example log line for `PATCH /api/tasks/2/status` (shortened):
 }
 ```
 
+## Task details (async aggregation)
+`GET /api/tasks/{id}/details` returns a task with data from three fake external services: comments (300 ms), time tracking (500 ms) and the user directory (400 ms). They are called at the same time with `Task.WhenAll`.
+
+**Failure policy: partial result.**
+
+| Situation | Response |
+|---|---|
+| Task does not exist | 404; no service is called |
+| One or more services fail | 200; the failed part is `null` and its name is in `failedSources`. Each failure is logged as a Warning with the exception |
+| Task has no assignee | 200; `assignee` is `null`, which is not a failure |
+| Client cancels the request | All calls stop; not logged as a service failure |
+
+**Timing**, measured by `Aggregation_IsFasterThanSequentialCalls` with three 300 ms calls:
+
+| Sequential | `Task.WhenAll` |
+|---|---|
+| 926 ms | 313 ms |
+
+`ExternalCallLimiter` (`SemaphoreSlim`) allows at most 10 external calls at the same time across all requests.
+
 ## Tests
 xUnit unit, integration and architecture tests are in `TaskManagementApi.Tests`. Run `dotnet test TaskManagementApi.slnx` or use Test Explorer. They use SQL Server LocalDB, so they run on Windows only, and they do not need your User Secrets: `ApiFactory` sets its own issuer, audience and signing key.
 
@@ -274,7 +295,9 @@ Each folder has its own namespace, for example `TaskManagementApi.Tests.Security
 | | `TestHelpers.cs` | Shared HTTP helpers for creating tasks and changing their status |
 | `Unit/` | `TaskItemStatusTest.cs` | Allowed status transitions on the entity |
 | | `TaskServiceStatusTests.cs` | `TaskService` status changes with a fake repository and clock |
+| | `TaskDetailsServiceTests.cs` | Aggregation: partial failure, cancellation, timing and call limit |
 | `Integration/` | `TaskApiTests.cs` | HTTP integration tests for `/api/tasks` |
+| | `TaskDetailsApiTests.cs` | HTTP tests for `/api/tasks/{id}/details` |
 | | `ErrorResponseTests.cs` | 400, 404 and 500 responses have the ProblemDetails shape; a production 500 leaks no details |
 | `Security/` | `TokenValidationTests.cs` | Bad tokens are rejected with 401 |
 | | `ProjectAuthTests.cs` | Only Admin can delete projects |
