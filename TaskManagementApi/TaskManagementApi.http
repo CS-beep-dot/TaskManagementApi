@@ -316,3 +316,6 @@ GET {{TaskManagementApi_HostAddress}}/health
 Accept: application/json
 
 
+### Task details: task + comments + time + assignee -> 200
+GET {{TaskManagementApi_HostAddress}}/api/tasks/1/details
+Authorization: Bearer {{managerLogin.response.body.$.token}}

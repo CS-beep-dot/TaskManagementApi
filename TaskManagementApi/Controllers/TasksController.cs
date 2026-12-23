@@ -3,6 +3,7 @@ using TaskManagementApi.Application.DTOs;
 using TaskManagementApi.Application.Exceptions;
 using TaskManagementApi.Domain.Entities;
 using TaskManagementApi.Application.Services;
+using TaskManagementApi.Application.TaskDetails;
 using Microsoft.AspNetCore.Authorization;
 using FluentValidation;
 
@@ -13,18 +14,21 @@ namespace TaskManagementApi.Controllers
     public class TasksController : ControllerBase
     {
         private readonly ITaskService _taskService;
+        private readonly ITaskDetailsService _taskDetailsService;
         private readonly IAuthorizationService _authorizationService;
         private readonly IValidator<UpdateTaskDto> _updateValidator;
         private readonly IValidator<CreateTaskDto> _createValidator;
 
         public TasksController(
             ITaskService taskService,
+            ITaskDetailsService taskDetailsService,
             IAuthorizationService authorizationService,
             IValidator<UpdateTaskDto> updateValidator,
             IValidator<CreateTaskDto> createValidator
             )
         {
             _taskService = taskService;
+            _taskDetailsService = taskDetailsService;
             _authorizationService = authorizationService;
             _updateValidator = updateValidator;
             _createValidator = createValidator;
@@ -55,6 +59,17 @@ namespace TaskManagementApi.Controllers
                 return NotFound();
 
             return Ok(task);
+        }
+
+        [HttpGet("{id}/details")]
+        public async Task<ActionResult<TaskDetailsResult>> GetTaskDetails(int id, CancellationToken ct)
+        {
+            var details = await _taskDetailsService.GetTaskDetailsAsync(id, ct);
+
+            if (details is null)
+                return NotFound();
+
+            return Ok(details);
         }
 
         [HttpPut("{id}")]
